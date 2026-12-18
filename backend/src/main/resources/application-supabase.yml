@@ -1,0 +1,17 @@
+# Supabase Cloud PostgreSQL Profile (Project: KrishiBazaar / nxrvcyxvhyylrvcddnfg)
+# Uses Supabase IPv4 Session Pooler (port 5432) so Windows/IPv4 networks connect reliably.
+# Password is read from application-local.yml (spring.datasource.password) or SPRING_DATASOURCE_PASSWORD env var.
+# Activate with: -Dspring-boot.run.profiles=supabase
+
+spring:
+  datasource:
+    url: ${SUPABASE_DB_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require}
+    username: ${SUPABASE_DB_USER:postgres.nxrvcyxvhyylrvcddnfg}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true

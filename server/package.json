@@ -1,0 +1,10 @@
+{
+  "name": "krishibazaar-server",
+  "version": "1.0.0",
+  "description": "Backend for KrishiBazaar Direct-to-Consumer Agricultural Marketplace",
+  "main": "main.py",
+  "scripts": {
+    "start": "uvicorn main:app --reload --port 8000"
+  },
+  "dependencies": {}
+}

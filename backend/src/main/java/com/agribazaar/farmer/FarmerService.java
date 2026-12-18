@@ -1,0 +1,369 @@
+package com.agribazaar.farmer;
+
+import com.agribazaar.common.*;
+import com.agribazaar.crop.*;
+import com.agribazaar.crop.dto.CropDtos;
+import com.agribazaar.farmer.dto.FarmerDtos;
+import com.agribazaar.order.EnquiryRepository;
+import com.agribazaar.order.OrderRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Business logic for Farmer profile, document checks, dashboard stats, and crop CRUD. */
+@Service
+public class FarmerService {
+
+    private final FarmerRepository farmerRepository;
+    private final FarmerDocumentRepository documentRepository;
+    private final CropListingRepository listingRepository;
+    private final CropCategoryRepository categoryRepository;
+    private final CropService cropService;
+    private final EnquiryRepository enquiryRepository;
+    private final OrderRepository orderRepository;
+    private final FileStorageService fileStorageService;
+    private final DocumentValidationService documentValidationService;
+
+    public FarmerService(
+            FarmerRepository farmerRepository,
+            FarmerDocumentRepository documentRepository,
+            CropListingRepository listingRepository,
+            CropCategoryRepository categoryRepository,
+            CropService cropService,
+            EnquiryRepository enquiryRepository,
+            OrderRepository orderRepository,
+            FileStorageService fileStorageService,
+            DocumentValidationService documentValidationService
+    ) {
+        this.farmerRepository = farmerRepository;
+        this.documentRepository = documentRepository;
+        this.listingRepository = listingRepository;
+        this.categoryRepository = categoryRepository;
+        this.cropService = cropService;
+        this.enquiryRepository = enquiryRepository;
+        this.orderRepository = orderRepository;
+        this.fileStorageService = fileStorageService;
+        this.documentValidationService = documentValidationService;
+    }
+
+    public Farmer requireFarmerByUserId(Long userId) {
+        return farmerRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found."));
+    }
+
+    public FarmerDtos.FarmerProfileResponse getProfile(Long userId) {
+        Farmer farmer = requireFarmerByUserId(userId);
+        List<FarmerDtos.DocumentDto> docs = documentRepository.findByFarmerIdOrderByUploadedAtDesc(farmer.getId())
+                .stream()
+                .map(d -> new FarmerDtos.DocumentDto(
+                        d.getId(),
+                        d.getDocumentType(),
+                        d.getDocumentNumberMasked(),
+                        d.getFileName(),
+                        d.getVerificationStatus(),
+                        d.isFormatCheckPassed(),
+                        d.isDetailsMatched(),
+                        d.getCheckSummary(),
+                        d.getUploadedAt()
+                ))
+                .toList();
+
+        return new FarmerDtos.FarmerProfileResponse(
+                farmer.getId(),
+                farmer.getUser().getId(),
+                farmer.getUser().getFullName(),
+                farmer.getUser().getMobileNumber(),
+                farmer.getUser().getEmail(),
+                farmer.getState(),
+                farmer.getDistrict(),
+                farmer.getVillage(),
+                farmer.getFarmAddress(),
+                farmer.getLatitude(),
+                farmer.getLongitude(),
+                farmer.isShowExactLocation(),
+                farmer.getProfilePhotoUrl(),
+                farmer.getVerificationStatus(),
+                farmer.getVerificationNotes(),
+                docs
+        );
+    }
+
+    @Transactional
+    public FarmerDtos.FarmerProfileResponse updateProfile(Long userId, FarmerDtos.UpdateFarmerProfileRequest req) {
+        Farmer farmer = requireFarmerByUserId(userId);
+        farmer.getUser().setFullName(req.getFullName().trim());
+        farmer.setState(req.getState().trim());
+        farmer.setDistrict(req.getDistrict().trim());
+        farmer.setVillage(req.getVillage().trim());
+        farmer.setFarmAddress(req.getFarmAddress().trim());
+        if (req.getLatitude() != null) farmer.setLatitude(req.getLatitude());
+        if (req.getLongitude() != null) farmer.setLongitude(req.getLongitude());
+        if (req.getShowExactLocation() != null) farmer.setShowExactLocation(req.getShowExactLocation());
+        farmerRepository.save(farmer);
+        return getProfile(userId);
+    }
+
+    @Transactional
+    public FarmerDtos.DocumentDto uploadDocument(
+            Long userId,
+            String documentType,
+            String documentNumber,
+            MultipartFile file
+    ) {
+        Farmer farmer = requireFarmerByUserId(userId);
+        var stored = fileStorageService.storeDocument(file);
+        var validation = documentValidationService.validateSupportingDocument(
+                documentType,
+                documentNumber,
+                farmer.getUser().getFullName(),
+                farmer.getState(),
+                stored.mimeType(),
+                stored.sizeBytes()
+        );
+
+        FarmerDocument doc = new FarmerDocument();
+        doc.setFarmer(farmer);
+        doc.setDocumentType(documentType != null ? documentType.toUpperCase() : "FARMER_ID");
+        doc.setDocumentNumberMasked(validation.maskedNumber());
+        doc.setFileName(stored.originalName());
+        doc.setFilePath(stored.publicUrl());
+        doc.setFileSizeBytes(stored.sizeBytes());
+        doc.setMimeType(stored.mimeType());
+        doc.setFormatCheckPassed(validation.formatCheckPassed());
+        doc.setDetailsMatched(validation.detailsMatched());
+        doc.setVerificationStatus(validation.verificationStatus());
+        doc.setCheckSummary(validation.summary());
+        doc = documentRepository.save(doc);
+
+        farmer.setVerificationStatus(validation.verificationStatus());
+        farmer.setVerificationNotes(validation.summary());
+        farmerRepository.save(farmer);
+
+        return new FarmerDtos.DocumentDto(
+                doc.getId(),
+                doc.getDocumentType(),
+                doc.getDocumentNumberMasked(),
+                doc.getFileName(),
+                doc.getVerificationStatus(),
+                doc.isFormatCheckPassed(),
+                doc.isDetailsMatched(),
+                doc.getCheckSummary(),
+                doc.getUploadedAt()
+        );
+    }
+
+    public FarmerDtos.FarmerDashboardResponse getDashboard(Long userId) {
+        Farmer farmer = requireFarmerByUserId(userId);
+        List<CropListing> listings = listingRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId());
+
+        long available = listings.stream().filter(c -> "AVAILABLE".equalsIgnoreCase(c.getStatus())).count();
+        long sold = listings.stream().filter(c -> "SOLD".equalsIgnoreCase(c.getStatus())).count();
+        BigDecimal totalQty = listings.stream()
+                .filter(c -> "AVAILABLE".equalsIgnoreCase(c.getStatus()))
+                .map(CropListing::getQuantityAvailable)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        long pendingEnquiries = enquiryRepository.countByFarmerIdAndStatus(farmer.getId(), "PENDING");
+        long pendingOrders = orderRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId())
+                .stream()
+                .filter(o -> "PENDING".equalsIgnoreCase(o.getStatus()))
+                .count();
+
+        List<FarmerDtos.CropQuantityStat> breakdown = listings.stream()
+                .limit(8)
+                .map(c -> new FarmerDtos.CropQuantityStat(c.getCropName(), c.getQuantityAvailable(), c.getStatus()))
+                .toList();
+
+        return new FarmerDtos.FarmerDashboardResponse(
+                listings.size(),
+                available,
+                sold,
+                pendingEnquiries,
+                pendingOrders,
+                totalQty,
+                farmer.getVerificationStatus(),
+                breakdown
+        );
+    }
+
+    public List<CropDtos.CropResponse> getMyCrops(Long userId) {
+        Farmer farmer = requireFarmerByUserId(userId);
+        return listingRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId())
+                .stream()
+                .map(c -> cropService.toResponse(c, null, null))
+                .toList();
+    }
+
+    @Transactional
+    public CropDtos.CropResponse createCrop(
+            Long userId,
+            FarmerDtos.CropListingRequest req,
+            List<MultipartFile> images,
+            MultipartFile video
+    ) {
+        Farmer farmer = requireFarmerByUserId(userId);
+        CropCategory category = resolveOrCreateCategory(req.getCategoryName());
+
+        CropListing listing = new CropListing();
+        listing.setFarmer(farmer);
+        listing.setCategory(category);
+        applyListingFields(listing, req, farmer);
+
+        List<CropMedia> mediaList = new ArrayList<>();
+        if (images != null) {
+            boolean first = true;
+            for (MultipartFile img : images) {
+                if (img != null && !img.isEmpty()) {
+                    var stored = fileStorageService.storeCropImage(img);
+                    CropMedia m = new CropMedia();
+                    m.setCropListing(listing);
+                    m.setMediaType("IMAGE");
+                    m.setMediaUrl(stored.publicUrl());
+                    m.setPrimary(first);
+                    mediaList.add(m);
+                    first = false;
+                }
+            }
+        }
+        if (req.getImageUrls() != null) {
+            boolean noPrimaryYet = mediaList.isEmpty();
+            for (String url : req.getImageUrls()) {
+                if (url != null && !url.isBlank()) {
+                    CropMedia m = new CropMedia();
+                    m.setCropListing(listing);
+                    m.setMediaType("IMAGE");
+                    m.setMediaUrl(url.trim());
+                    m.setPrimary(noPrimaryYet);
+                    mediaList.add(m);
+                    noPrimaryYet = false;
+                }
+            }
+        }
+        if (video != null && !video.isEmpty()) {
+            var storedVideo = fileStorageService.storeCropVideo(video);
+            CropMedia vm = new CropMedia();
+            vm.setCropListing(listing);
+            vm.setMediaType("VIDEO");
+            vm.setMediaUrl(storedVideo.publicUrl());
+            vm.setPrimary(false);
+            mediaList.add(vm);
+        } else if (req.getVideoUrl() != null && !req.getVideoUrl().isBlank()) {
+            CropMedia vm = new CropMedia();
+            vm.setCropListing(listing);
+            vm.setMediaType("VIDEO");
+            vm.setMediaUrl(req.getVideoUrl().trim());
+            vm.setPrimary(false);
+            mediaList.add(vm);
+        }
+
+        if (mediaList.isEmpty()) {
+            CropMedia fallback = new CropMedia();
+            fallback.setCropListing(listing);
+            fallback.setMediaType("IMAGE");
+            fallback.setMediaUrl("https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=900&q=80");
+            fallback.setPrimary(true);
+            mediaList.add(fallback);
+        }
+
+        listing.setMedia(mediaList);
+        listing = listingRepository.save(listing);
+        return cropService.toResponse(listing, null, null);
+    }
+
+    @Transactional
+    public CropDtos.CropResponse updateCrop(Long userId, Long cropId, FarmerDtos.CropListingRequest req) {
+        Farmer farmer = requireFarmerByUserId(userId);
+        CropListing listing = listingRepository.findById(cropId)
+                .orElseThrow(() -> new ResourceNotFoundException("Crop listing not found."));
+        if (!listing.getFarmer().getId().equals(farmer.getId())) {
+            throw new UnauthorizedActionException("You can only modify your own crop listings.");
+        }
+
+        listing.setCategory(resolveOrCreateCategory(req.getCategoryName()));
+        applyListingFields(listing, req, farmer);
+
+        if (req.getImageUrls() != null && !req.getImageUrls().isEmpty()) {
+            listing.getMedia().clear();
+            boolean first = true;
+            for (String url : req.getImageUrls()) {
+                if (url != null && !url.isBlank()) {
+                    CropMedia m = new CropMedia();
+                    m.setCropListing(listing);
+                    m.setMediaType("IMAGE");
+                    m.setMediaUrl(url.trim());
+                    m.setPrimary(first);
+                    listing.getMedia().add(m);
+                    first = false;
+                }
+            }
+        }
+
+        listing = listingRepository.save(listing);
+        return cropService.toResponse(listing, null, null);
+    }
+
+    @Transactional
+    public CropDtos.CropResponse markCropSold(Long userId, Long cropId) {
+        Farmer farmer = requireFarmerByUserId(userId);
+        CropListing listing = listingRepository.findById(cropId)
+                .orElseThrow(() -> new ResourceNotFoundException("Crop listing not found."));
+        if (!listing.getFarmer().getId().equals(farmer.getId())) {
+            throw new UnauthorizedActionException("You can only update your own crop listings.");
+        }
+        listing.setStatus("SOLD");
+        listing = listingRepository.save(listing);
+        return cropService.toResponse(listing, null, null);
+    }
+
+    @Transactional
+    public void deleteCrop(Long userId, Long cropId) {
+        Farmer farmer = requireFarmerByUserId(userId);
+        CropListing listing = listingRepository.findById(cropId)
+                .orElseThrow(() -> new ResourceNotFoundException("Crop listing not found."));
+        if (!listing.getFarmer().getId().equals(farmer.getId())) {
+            throw new UnauthorizedActionException("You can only delete your own crop listings.");
+        }
+        listingRepository.delete(listing);
+    }
+
+    private CropCategory resolveOrCreateCategory(String categoryName) {
+        String clean = categoryName.trim();
+        return categoryRepository.findByNameIgnoreCase(clean)
+                .orElseGet(() -> {
+                    CropCategory c = new CropCategory();
+                    c.setName(clean);
+                    return categoryRepository.save(c);
+                });
+    }
+
+    private void applyListingFields(CropListing listing, FarmerDtos.CropListingRequest req, Farmer farmer) {
+        listing.setCropName(req.getCropName().trim());
+        listing.setVariety(req.getVariety() != null ? req.getVariety().trim() : null);
+        listing.setQuantityAvailable(req.getQuantityAvailable());
+        listing.setUnit(req.getUnit() != null ? req.getUnit().trim().toLowerCase() : "kg");
+        listing.setPricePerUnit(req.getPricePerUnit());
+        listing.setHarvestDate(req.getHarvestDate());
+        listing.setExpectedAvailabilityDate(req.getExpectedAvailabilityDate());
+        listing.setCultivationType(req.getCultivationType() != null ? req.getCultivationType().toUpperCase() : "CONVENTIONAL");
+        listing.setDescription(req.getDescription() != null ? req.getDescription().trim() : "");
+        listing.setPickupAddress(
+                (req.getPickupAddress() != null && !req.getPickupAddress().isBlank())
+                        ? req.getPickupAddress().trim()
+                        : farmer.getFarmAddress()
+        );
+        listing.setContactPhone(
+                (req.getContactPhone() != null && !req.getContactPhone().isBlank())
+                        ? req.getContactPhone().trim()
+                        : farmer.getUser().getMobileNumber()
+        );
+        listing.setLatitude(req.getLatitude() != null ? req.getLatitude() : farmer.getLatitude());
+        listing.setLongitude(req.getLongitude() != null ? req.getLongitude() : farmer.getLongitude());
+        if (req.getStatus() != null && !req.getStatus().isBlank()) {
+            listing.setStatus(req.getStatus().toUpperCase());
+        }
+    }
+}

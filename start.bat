@@ -1,0 +1,6 @@
+@echo off
+echo Starting KrishiBazaar Backend (FastAPI)...
+start cmd /k "cd server && pip install -r requirements.txt && python -m uvicorn main:app --reload --port 8000"
+
+echo Starting KrishiBazaar Frontend (React Vite)...
+cd client && npm install && npm run dev -- --port 3000

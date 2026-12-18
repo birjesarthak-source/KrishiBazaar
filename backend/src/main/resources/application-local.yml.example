@@ -1,0 +1,13 @@
+# Copy this file to application-local.yml (gitignored) and paste your secrets below.
+# Users will never be asked for an API key in the frontend.
+
+app:
+  mandi:
+    datagov-api-key: "PASTE_YOUR_DATA_GOV_IN_API_KEY_HERE"
+
+# Uncomment when running Spring Boot with -Dspring-boot.run.profiles=supabase
+# spring:
+#   datasource:
+#     url: "jdbc:postgresql://db.nxrvcyxvhyylrvcddnfg.supabase.co:5432/postgres?sslmode=require"
+#     username: "postgres"
+#     password: "YOUR_SUPABASE_DB_PASSWORD"
