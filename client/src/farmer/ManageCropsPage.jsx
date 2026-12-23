@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Edit3, Trash2, CheckCircle, Sprout } from 'lucide-react';
-import { farmerService } from '../services/farmerService';
-import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../services/api';
-import LoadingSpinner from '../components/LoadingSpinner';
-import ErrorMessage from '../components/ErrorMessage';
+import { farmerService } from '../shared/services/farmerService';
+import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../shared/services/api';
+import LoadingSpinner from '../shared/components/LoadingSpinner';
+import ErrorMessage from '../shared/components/ErrorMessage';
 
 export default function ManageCropsPage({ showToast }) {
   const [crops, setCrops] = useState([]);

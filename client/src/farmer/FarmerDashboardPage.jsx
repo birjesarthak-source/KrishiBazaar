@@ -13,9 +13,9 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { farmerService } from '../services/farmerService';
-import LoadingSpinner from '../components/LoadingSpinner';
-import ErrorMessage from '../components/ErrorMessage';
+import { farmerService } from '../shared/services/farmerService';
+import LoadingSpinner from '../shared/components/LoadingSpinner';
+import ErrorMessage from '../shared/components/ErrorMessage';
 
 export default function FarmerDashboardPage({ showToast }) {
   const [dashboard, setDashboard] = useState(null);

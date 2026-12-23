@@ -24,9 +24,9 @@ import {
   Database,
   RefreshCw,
 } from 'lucide-react';
-import { analyticsService } from '../services/analyticsService';
-import LoadingSpinner from '../components/LoadingSpinner';
-import ErrorMessage from '../components/ErrorMessage';
+import { analyticsService } from '../shared/services/analyticsService';
+import LoadingSpinner from '../shared/components/LoadingSpinner';
+import ErrorMessage from '../shared/components/ErrorMessage';
 
 const PIE_COLORS = ['#1b511f', '#2e7d32', '#5ab468', '#eab308', '#ca8a04', '#0ea5e9'];
 

@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
-import { cropService } from '../services/cropService';
-import { customerService } from '../services/customerService';
-import { useAuth } from '../hooks/useAuth';
-import { useGeolocation } from '../hooks/useGeolocation';
-import SearchBar from '../components/SearchBar';
-import FilterPanel from '../components/FilterPanel';
-import CropCard from '../components/CropCard';
-import LoadingSpinner from '../components/LoadingSpinner';
-import ErrorMessage from '../components/ErrorMessage';
+import { cropService } from '../shared/services/cropService';
+import { customerService } from '../shared/services/customerService';
+import { useAuth } from '../shared/hooks/useAuth';
+import { useGeolocation } from '../shared/hooks/useGeolocation';
+import SearchBar from '../shared/components/SearchBar';
+import FilterPanel from '../shared/components/FilterPanel';
+import CropCard from '../shared/components/CropCard';
+import LoadingSpinner from '../shared/components/LoadingSpinner';
+import ErrorMessage from '../shared/components/ErrorMessage';
 
 const INITIAL_FILTERS = {
   category: 'All',

@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Sprout, MapPin, Upload, ArrowLeft } from 'lucide-react';
-import { farmerService } from '../services/farmerService';
-import { cropService } from '../services/cropService';
-import { useGeolocation } from '../hooks/useGeolocation';
+import { farmerService } from '../shared/services/farmerService';
+import { cropService } from '../shared/services/cropService';
+import { useGeolocation } from '../shared/hooks/useGeolocation';
 
 export default function AddCropPage({ showToast }) {
   const { id } = useParams();

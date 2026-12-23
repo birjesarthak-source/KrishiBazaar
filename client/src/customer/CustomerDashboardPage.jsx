@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MessageSquare, Package, User, Clock } from 'lucide-react';
-import { customerService } from '../services/customerService';
-import CropCard from '../components/CropCard';
-import LoadingSpinner from '../components/LoadingSpinner';
-import ErrorMessage from '../components/ErrorMessage';
+import { customerService } from '../shared/services/customerService';
+import CropCard from '../shared/components/CropCard';
+import LoadingSpinner from '../shared/components/LoadingSpinner';
+import ErrorMessage from '../shared/components/ErrorMessage';
 
 export default function CustomerDashboardPage({ showToast }) {
   const [profile, setProfile] = useState(null);

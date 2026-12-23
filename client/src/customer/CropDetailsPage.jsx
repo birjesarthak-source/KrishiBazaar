@@ -11,13 +11,13 @@ import {
   ShoppingBag,
   MessageSquare,
 } from 'lucide-react';
-import { cropService } from '../services/cropService';
-import { customerService } from '../services/customerService';
-import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../services/api';
-import { useAuth } from '../hooks/useAuth';
-import FarmMap from '../components/FarmMap';
-import LoadingSpinner from '../components/LoadingSpinner';
-import ErrorMessage from '../components/ErrorMessage';
+import { cropService } from '../shared/services/cropService';
+import { customerService } from '../shared/services/customerService';
+import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../shared/services/api';
+import { useAuth } from '../shared/hooks/useAuth';
+import FarmMap from '../shared/components/FarmMap';
+import LoadingSpinner from '../shared/components/LoadingSpinner';
+import ErrorMessage from '../shared/components/ErrorMessage';
 
 export default function CropDetailsPage({ showToast }) {
   const { id } = useParams();

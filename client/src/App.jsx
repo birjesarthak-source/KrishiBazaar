@@ -1,16 +1,16 @@
 import React, { useCallback, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from './hooks/useAuth';
-import Navbar from './components/Navbar';
-import Footer from './components/Footer';
-import ToastContainer from './components/Toast';
-import ProtectedRoute from './components/ProtectedRoute';
-import VoiceAssistant from './voice/VoiceAssistant';
+import { AuthProvider } from './shared/hooks/useAuth';
+import Navbar from './shared/components/Navbar';
+import Footer from './shared/components/Footer';
+import ToastContainer from './shared/components/Toast';
+import ProtectedRoute from './shared/components/ProtectedRoute';
+import VoiceAssistant from './shared/voice/VoiceAssistant';
 
-import HomePage from './pages/HomePage';
-import LoginPage from './auth/LoginPage';
-import FarmerRegisterPage from './auth/FarmerRegisterPage';
-import CustomerRegisterPage from './auth/CustomerRegisterPage';
+import HomePage from './shared/pages/HomePage';
+import LoginPage from './shared/auth/LoginPage';
+import FarmerRegisterPage from './shared/auth/FarmerRegisterPage';
+import CustomerRegisterPage from './shared/auth/CustomerRegisterPage';
 import MarketplacePage from './customer/MarketplacePage';
 import CropDetailsPage from './customer/CropDetailsPage';
 import CustomerDashboardPage from './customer/CustomerDashboardPage';
