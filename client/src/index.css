@@ -2,12 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #faf7f1;
+    color: #1c2420;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
+    background-color: #faf7f1;
+    color: #1c2420;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1e4d38;
+    outline-offset: 2px;
+  }
+
+  /* Refined scrollbar aligned to warm ivory & deep forest */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #f2ece0;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #b8c2b1;
+    border-radius: 999px;
+    border: 2px solid #f2ece0;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #1e4d38;
+  }
+}
+
 @layer utilities {
   .bg-grid-pattern {
-    background-size: 36px 36px;
+    background-size: 40px 40px;
     background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      linear-gradient(to right, rgba(250, 247, 241, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(250, 247, 241, 0.05) 1px, transparent 1px);
+  }
+
+  .bg-warm-grid {
+    background-size: 32px 32px;
+    background-image:
+      linear-gradient(to right, rgba(20, 54, 40, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20, 54, 40, 0.035) 1px, transparent 1px);
   }
 
   .scrollbar-none::-webkit-scrollbar {
@@ -17,8 +63,19 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
-}
 
-html {
-  scroll-behavior: smooth;
+  @keyframes kbFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-fade-up {
+    animation: kbFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }

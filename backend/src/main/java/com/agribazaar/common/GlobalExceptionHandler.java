@@ -52,6 +52,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGeneric(Exception ex) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.fail("Server error: " + ex.getMessage()));
+                .body(ApiResponse.fail("An unexpected server error occurred. Please try again later."));
     }
 }

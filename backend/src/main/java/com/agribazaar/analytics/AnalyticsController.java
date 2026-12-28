@@ -6,17 +6,27 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
-/** REST controller for Crop Supply, Demand, Market Prices, Live AGMARKNET Sync, Trends, and Indicative Recommendations. */
+/**
+ * REST controller for Karnataka-focused Crop Supply, Demand, Market Prices,
+ * Open-Meteo Weather Advisory, Multi-Source Insights, Live AGMARKNET Sync,
+ * Trends, and Indicative 31-District Crop Recommendations.
+ */
 @RestController
 @RequestMapping("/api/analytics")
 public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
     private final DataGovMandiService dataGovMandiService;
+    private final WeatherAdvisoryService weatherAdvisoryService;
 
-    public AnalyticsController(AnalyticsService analyticsService, DataGovMandiService dataGovMandiService) {
+    public AnalyticsController(
+            AnalyticsService analyticsService,
+            DataGovMandiService dataGovMandiService,
+            WeatherAdvisoryService weatherAdvisoryService
+    ) {
         this.analyticsService = analyticsService;
         this.dataGovMandiService = dataGovMandiService;
+        this.weatherAdvisoryService = weatherAdvisoryService;
     }
 
     @GetMapping("/supply")
@@ -36,17 +46,28 @@ public class AnalyticsController {
 
     @GetMapping("/trends")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getTrends(
-            @RequestParam(required = false) String crop
-    ) {
+            @RequestParam(required = false) String crop) {
         return ResponseEntity.ok(ApiResponse.ok(analyticsService.getPriceTrends(crop)));
     }
 
     @GetMapping("/recommendations")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getRecommendations(
             @RequestParam(required = false) String state,
-            @RequestParam(required = false) String season
-    ) {
-        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getCropRecommendations(state, season)));
+            @RequestParam(required = false) String season,
+            @RequestParam(required = false) String district) {
+        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getCropRecommendations(state, season, district)));
+    }
+
+    @GetMapping("/weather")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getWeather(
+            @RequestParam(required = false) String district) {
+        return ResponseEntity.ok(ApiResponse.ok(weatherAdvisoryService.getAgroWeather("Karnataka", district)));
+    }
+
+    @GetMapping("/insights")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getInsights(
+            @RequestParam(required = false) String district) {
+        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getInsightsOverview(district)));
     }
 
     @GetMapping("/mandi-status")
@@ -58,19 +79,37 @@ public class AnalyticsController {
         private String commodity;
         private String state;
 
-        public String getCommodity() { return commodity; }
-        public void setCommodity(String commodity) { this.commodity = commodity; }
-        public String getState() { return state; }
-        public void setState(String state) { this.state = state; }
+        public String getCommodity() {
+            return commodity;
+        }
+
+        public void setCommodity(String commodity) {
+            this.commodity = commodity;
+        }
+
+        public String getState() {
+            return state;
+        }
+
+        public void setState(String state) {
+            this.state = state;
+        }
     }
 
     @PostMapping("/sync-mandi")
     public ResponseEntity<ApiResponse<Map<String, Object>>> syncMandi(
-            @RequestBody(required = false) SyncMandiRequest req
-    ) {
+            @RequestBody(required = false) SyncMandiRequest req) {
         String commodity = req != null ? req.getCommodity() : null;
         String state = req != null ? req.getState() : null;
         var res = dataGovMandiService.syncLiveMandiPrices(commodity, state);
+        return ResponseEntity.ok(ApiResponse.ok((String) res.get("message"), res));
+    }
+
+    @PostMapping("/sync-core")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> syncCore(
+            @RequestBody(required = false) SyncMandiRequest req) {
+        String state = req != null ? req.getState() : null;
+        var res = dataGovMandiService.syncCoreCommodities(state);
         return ResponseEntity.ok(ApiResponse.ok((String) res.get("message"), res));
     }
 }

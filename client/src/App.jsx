@@ -38,7 +38,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen bg-cream flex flex-col font-sans text-slate-900">
+        <div className="min-h-screen bg-cream flex flex-col font-sans text-charcoal">
           <Navbar
             voiceOpen={voiceOpen}
             onToggleVoice={() => setVoiceOpen((prev) => !prev)}
@@ -122,6 +122,7 @@ export default function App() {
 
           <VoiceAssistant
             isOpen={voiceOpen}
+            onOpen={() => setVoiceOpen(true)}
             onClose={() => setVoiceOpen(false)}
           />
 

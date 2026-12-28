@@ -49,31 +49,37 @@ export default function ManageCropsPage({ showToast }) {
     }
   };
 
-  if (loading) return <LoadingSpinner label="Loading your crop listings..." />;
+  if (loading) return <LoadingSpinner label="Loading your listings..." />;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900">Manage Crop Listings</h1>
-          <p className="text-xs sm:text-sm text-slate-500">Edit prices, update quantities, mark as sold, or remove listings</p>
+      <div className="relative overflow-hidden bg-gradient-to-br from-agri-950 via-agri-900 to-agri-700 text-ivory rounded-[24px] p-6 sm:p-8 shadow-editorial flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="bg-grid-pattern absolute inset-0 opacity-35 pointer-events-none" />
+        <div className="relative space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.14em] text-gold-300">
+            Farmer Studio
+          </span>
+          <h1 className="font-display text-3xl font-semibold text-ivory">Manage Listings</h1>
+          <p className="text-sm text-sage-200">
+            Edit prices, update stock, mark harvests sold, or remove listings.
+          </p>
         </div>
         <Link
           to="/farmer/add-crop"
-          className="bg-agri-600 hover:bg-agri-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm inline-flex items-center gap-2 self-start"
+          className="relative bg-terracotta-500 hover:bg-terracotta-600 text-ivory font-semibold px-5 py-2.5 rounded-full text-sm inline-flex items-center gap-2 self-start transition-colors shadow-sm"
         >
-          <Plus className="w-4 h-4" /> Add New Crop
+          <Plus className="w-4 h-4" /> Add Harvest
         </Link>
       </div>
 
       <ErrorMessage message={error} onRetry={loadCrops} />
 
       {crops.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-14 text-center space-y-3">
-          <Sprout className="w-12 h-12 text-slate-300 mx-auto" />
-          <h3 className="text-lg font-extrabold text-slate-800">No crops uploaded yet</h3>
-          <Link to="/farmer/add-crop" className="inline-block bg-agri-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm">
-            Upload Your First Crop
+        <div className="bg-white rounded-2xl border border-line p-14 text-center space-y-3 shadow-card">
+          <Sprout className="w-10 h-10 text-sage-300 mx-auto" />
+          <h3 className="font-display text-xl font-semibold text-charcoal">No crops listed yet</h3>
+          <Link to="/farmer/add-crop" className="inline-block bg-agri-900 text-ivory font-semibold px-6 py-2.5 rounded-full text-sm">
+            Upload Your First Harvest
           </Link>
         </div>
       ) : (
@@ -83,34 +89,34 @@ export default function ManageCropsPage({ showToast }) {
             return (
               <div
                 key={c.id}
-                className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="bg-white rounded-2xl border border-line p-4 sm:p-5 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-4">
                   <img
                     src={img}
                     alt={c.cropName}
                     onError={(e) => { e.currentTarget.src = FALLBACK_CROP_IMAGE; }}
-                    className="w-20 h-20 rounded-2xl object-cover border border-slate-200 shrink-0"
+                    className="w-20 h-20 rounded-xl object-cover border border-line shrink-0"
                   />
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-extrabold bg-agri-100 text-agri-800 px-2.5 py-0.5 rounded-full">
+                      <span className="text-[10px] font-bold uppercase tracking-wider bg-agri-50 text-agri-800 px-2.5 py-0.5 rounded-full">
                         {c.categoryName}
                       </span>
                       <span
-                        className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${
-                          c.status === 'AVAILABLE' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                        className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                          c.status === 'AVAILABLE' ? 'bg-agri-900 text-gold-300' : 'bg-sand text-sage-600'
                         }`}
                       >
                         {c.status}
                       </span>
-                      <span className="text-xs text-slate-400">Harvest: {c.harvestDate}</span>
+                      <span className="text-xs text-sage-400">Harvest: {c.harvestDate}</span>
                     </div>
-                    <h3 className="text-lg font-black text-slate-900 mt-1">
+                    <h3 className="font-display text-xl font-semibold text-charcoal mt-1">
                       {c.cropName} {c.variety ? `(${c.variety})` : ''}
                     </h3>
-                    <p className="text-xs text-slate-600 font-semibold">
-                      ₹{c.pricePerUnit} / {c.unit} • Available: {c.quantityAvailable} {c.unit}
+                    <p className="text-xs text-sage-600 font-semibold">
+                      ₹{c.pricePerUnit} / {c.unit} · Available: {c.quantityAvailable} {c.unit}
                     </p>
                   </div>
                 </div>
@@ -118,7 +124,7 @@ export default function ManageCropsPage({ showToast }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     to={`/farmer/edit-crop/${c.id}`}
-                    className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-full border border-line bg-cream hover:bg-sand text-xs font-semibold text-charcoal inline-flex items-center gap-1.5 transition-colors"
                   >
                     <Edit3 className="w-3.5 h-3.5" /> Edit
                   </Link>
@@ -126,7 +132,7 @@ export default function ManageCropsPage({ showToast }) {
                     <button
                       type="button"
                       onClick={() => handleMarkSold(c.id)}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5"
+                      className="px-4 py-2 rounded-full bg-agri-50 hover:bg-agri-100 text-agri-900 border border-agri-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                     >
                       <CheckCircle className="w-3.5 h-3.5" /> Mark Sold
                     </button>
@@ -134,7 +140,7 @@ export default function ManageCropsPage({ showToast }) {
                   <button
                     type="button"
                     onClick={() => handleDelete(c.id)}
-                    className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200"
+                    className="p-2 rounded-full bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-600 border border-terracotta-200 transition-colors"
                     aria-label="Delete crop"
                   >
                     <Trash2 className="w-4 h-4" />

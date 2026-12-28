@@ -8,9 +8,9 @@ import { MapPin, Lock, ExternalLink } from 'lucide-react';
 export default function FarmMap({ latitude, longitude, label, exactLocationShared }) {
   if (latitude === null || latitude === undefined || longitude === null || longitude === undefined) {
     return (
-      <div className="bg-slate-100 border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">
-        <MapPin className="w-6 h-6 mx-auto mb-2 text-slate-400" />
-        GPS coordinates not provided for this farm. Refer to district & pickup instructions.
+      <div className="bg-sand/70 border border-line rounded-2xl p-6 text-center text-xs text-sage-600">
+        <MapPin className="w-6 h-6 mx-auto mb-2 text-agri-700" />
+        GPS coordinates not provided for this farm. Refer to district &amp; pickup instructions.
       </div>
     );
   }
@@ -25,14 +25,14 @@ export default function FarmMap({ latitude, longitude, label, exactLocationShare
   const openUrl = `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=${exactLocationShared ? 14 : 11}/${latitude}/${longitude}`;
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm">
-      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 font-bold text-slate-800">
-          <MapPin className="w-4 h-4 text-agri-600" />
+    <div className="rounded-2xl overflow-hidden border border-line bg-white shadow-card">
+      <div className="px-4 py-3 bg-agri-900 text-ivory flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2 font-semibold">
+          <MapPin className="w-4 h-4 text-gold-300" />
           <span>{label || 'Farm Pickup Area'}</span>
           {!exactLocationShared && (
-            <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1">
-              <Lock className="w-3 h-3" /> Approximate Area (Privacy Protected)
+            <span className="bg-gold-400/20 border border-gold-300/35 text-gold-200 px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1">
+              <Lock className="w-3 h-3" /> Approximate Area
             </span>
           )}
         </div>
@@ -40,7 +40,7 @@ export default function FarmMap({ latitude, longitude, label, exactLocationShare
           href={openUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-agri-700 hover:underline font-bold inline-flex items-center gap-1"
+          className="text-gold-300 hover:text-ivory font-semibold inline-flex items-center gap-1 transition-colors"
         >
           Open Map <ExternalLink className="w-3 h-3" />
         </a>

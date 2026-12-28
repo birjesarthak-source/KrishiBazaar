@@ -4,6 +4,12 @@ import { Sprout, MapPin, Upload, ShieldAlert } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import { useGeolocation } from '../hooks/useGeolocation';
+import {
+  isFirebaseTestOtpMode,
+  resetOtpSession,
+  sendTestOtp,
+  verifyTestOtp,
+} from '../../firebase/phoneOtp';
 
 export default function FarmerRegisterPage({ showToast }) {
   const navigate = useNavigate();
@@ -30,6 +36,26 @@ export default function FarmerRegisterPage({ showToast }) {
   const [profilePhoto, setProfilePhoto] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // OTP states
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [verifiedMobileNumber, setVerifiedMobileNumber] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+
+  const clearOtpState = () => {
+    setOtpSent(false);
+    setOtpVerified(false);
+    setVerifiedMobileNumber('');
+    setOtpCode('');
+  };
+
+  useEffect(() => {
+    return () => {
+      resetOtpSession();
+    };
+  }, []);
+
   // Support voice-assisted field population (never auto-submits)
   useEffect(() => {
     const handler = (e) => {
@@ -46,12 +72,74 @@ export default function FarmerRegisterPage({ showToast }) {
       };
       const targetKey = map[field];
       if (targetKey) {
-        setForm((prev) => ({ ...prev, [targetKey]: value }));
+        setForm((prev) => ({
+          ...prev,
+          [targetKey]:
+            targetKey === 'mobileNumber'
+              ? String(value).replace(/\D/g, '').slice(0, 10)
+              : value,
+        }));
+        if (targetKey === 'mobileNumber') {
+          clearOtpState();
+          resetOtpSession();
+        }
       }
     };
     window.addEventListener('kb-voice-fill', handler);
     return () => window.removeEventListener('kb-voice-fill', handler);
   }, []);
+
+  const handleMobileChange = (value) => {
+    const mobile = value.replace(/\D/g, '').slice(0, 10);
+    setForm((prev) => ({ ...prev, mobileNumber: mobile }));
+    clearOtpState();
+    resetOtpSession();
+  };
+
+  const handleSendOtp = async () => {
+    if (!/^\d{10}$/.test(form.mobileNumber)) {
+      showToast('Enter a valid 10-digit mobile number.', 'error');
+      return;
+    }
+
+    setOtpLoading(true);
+    try {
+      await sendTestOtp(form.mobileNumber);
+      setOtpSent(true);
+      setOtpVerified(false);
+      setVerifiedMobileNumber('');
+      setOtpCode('');
+      showToast(
+        isFirebaseTestOtpMode
+          ? 'Test OTP request successful. Enter your configured Firebase test code.'
+          : 'OTP sent! Enter the 6-digit verification code.',
+        'success'
+      );
+    } catch (err) {
+      showToast(err.message || 'Failed to request OTP.', 'error');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!/^\d{6}$/.test(otpCode)) {
+      showToast('Enter the 6-digit OTP.', 'error');
+      return;
+    }
+
+    setOtpLoading(true);
+    try {
+      await verifyTestOtp(otpCode);
+      setOtpVerified(true);
+      setVerifiedMobileNumber(form.mobileNumber);
+      showToast('Mobile number verified successfully!', 'success');
+    } catch (err) {
+      showToast(err.message || 'OTP verification failed.', 'error');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
 
   const handleDetectGps = async () => {
     try {
@@ -69,6 +157,10 @@ export default function FarmerRegisterPage({ showToast }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!otpVerified || verifiedMobileNumber !== form.mobileNumber) {
+      showToast('Please verify your mobile number using OTP first.', 'error');
+      return;
+    }
     if (form.password !== form.confirmPassword) {
       showToast('Password and confirm password do not match.', 'error');
       return;
@@ -123,14 +215,62 @@ export default function FarmerRegisterPage({ showToast }) {
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mobile Number (10 digits) *</label>
-              <input
-                type="tel"
-                required
-                maxLength={10}
-                value={form.mobileNumber}
-                onChange={(e) => setForm({ ...form, mobileNumber: e.target.value.replace(/\D/g, '').slice(0, 10) })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
-              />
+              <div className="flex gap-2">
+                <input
+                  type="tel"
+                  required
+                  maxLength={10}
+                  value={form.mobileNumber}
+                  onChange={(e) => handleMobileChange(e.target.value)}
+                  className="min-w-0 flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={handleSendOtp}
+                  disabled={otpLoading || otpVerified}
+                  className="shrink-0 bg-agri-600 hover:bg-agri-700 disabled:bg-slate-300 text-white text-xs font-bold px-3 rounded-xl"
+                >
+                  {otpLoading ? 'Please wait...' : otpSent ? 'Resend OTP' : 'Send OTP'}
+                </button>
+              </div>
+
+              {otpVerified && verifiedMobileNumber === form.mobileNumber && (
+                <p className="text-xs text-green-700 font-bold mt-2">
+                  ✓ Mobile number verified
+                </p>
+              )}
+
+              {otpSent && !otpVerified && (
+                <div className="mt-3 space-y-2">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Enter 6-digit OTP
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="Enter OTP"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className="min-w-0 flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleVerifyOtp}
+                      disabled={otpLoading || otpCode.length !== 6}
+                      className="bg-green-600 hover:bg-green-700 disabled:bg-slate-300 text-white text-xs font-bold px-3 rounded-xl"
+                    >
+                      {otpLoading ? 'Checking...' : 'Verify OTP'}
+                    </button>
+                  </div>
+                  {isFirebaseTestOtpMode && (
+                    <p className="text-[11px] text-slate-500">
+                      Development demo: use the Firebase test verification code configured in your project.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Email (Optional)</label>
@@ -173,6 +313,9 @@ export default function FarmerRegisterPage({ showToast }) {
               />
             </div>
           </div>
+
+          {/* Firebase reCAPTCHA container */}
+          <div id="recaptcha-container"></div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
             <div>
@@ -309,10 +452,14 @@ export default function FarmerRegisterPage({ showToast }) {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !otpVerified || verifiedMobileNumber !== form.mobileNumber}
             className="w-full bg-agri-600 hover:bg-agri-700 disabled:bg-slate-300 text-white font-bold py-3.5 rounded-xl shadow-lg text-sm"
           >
-            {submitting ? 'Creating Farmer Account...' : 'Create Farmer Account'}
+            {submitting
+              ? 'Creating Farmer Account...'
+              : !otpVerified
+                ? 'Verify Mobile to Continue'
+                : 'Create Farmer Account'}
           </button>
         </form>
 
