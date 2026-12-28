@@ -626,4 +626,40 @@ public class AnalyticsService {
         if (month >= 11 || month <= 3) return "Rabi";
         return "Zaid (Summer)";
     }
+
+    /**
+     * Returns the current maximum allowed price for a crop converted to the requested unit,
+     * or null if no market reference price exists for that crop.
+     */
+    public BigDecimal getMaxAllowedPriceForCrop(String cropName, String unit) {
+        if (cropName == null || cropName.isBlank()) return null;
+        String needle = cropName.trim().toLowerCase(Locale.ROOT);
+        List<MarketPrice> valid = getFilteredValidMarketPrices();
+
+        List<MarketPrice> matched = valid.stream()
+                .filter(m -> m.getCropName() != null && m.getCropName().trim().toLowerCase(Locale.ROOT).equals(needle))
+                .toList();
+        if (matched.isEmpty()) {
+            matched = valid.stream()
+                    .filter(m -> m.getCropName() != null)
+                    .filter(m -> {
+                        String mc = m.getCropName().trim().toLowerCase(Locale.ROOT);
+                        return mc.contains(needle) || needle.contains(mc);
+                    })
+                    .toList();
+        }
+        if (matched.isEmpty()) return null;
+
+        BigDecimal maxQuintal = matched.stream()
+                .map(MarketPrice::getMaxPrice)
+                .filter(Objects::nonNull)
+                .max(BigDecimal::compareTo)
+                .orElse(null);
+        if (maxQuintal == null || maxQuintal.compareTo(BigDecimal.ZERO) <= 0) return null;
+
+        String u = unit == null ? "kg" : unit.trim().toLowerCase(Locale.ROOT);
+        if (u.contains("quintal") || u.equals("qtl")) return maxQuintal.setScale(2, RoundingMode.HALF_UP);
+        if (u.contains("ton")) return maxQuintal.multiply(BigDecimal.TEN).setScale(2, RoundingMode.HALF_UP);
+        return maxQuintal.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+    }
 }

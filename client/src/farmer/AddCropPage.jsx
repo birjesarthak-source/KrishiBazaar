@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Sprout, MapPin, Upload, ArrowLeft } from 'lucide-react';
+import { Sprout, MapPin, Upload, ArrowLeft, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { farmerService } from '../shared/services/farmerService';
 import { cropService } from '../shared/services/cropService';
+import { analyticsService } from '../shared/services/analyticsService';
 import { useGeolocation } from '../shared/hooks/useGeolocation';
 
 export default function AddCropPage({ showToast }) {
@@ -33,10 +34,15 @@ export default function AddCropPage({ showToast }) {
   const [imageFiles, setImageFiles] = useState([]);
   const [videoFile, setVideoFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [priceSummaries, setPriceSummaries] = useState([]);
 
   useEffect(() => {
     cropService.getCategories().then((res) => {
       if (res.data?.length) setCategories(res.data.map((c) => c.name));
+    }).catch(() => {});
+
+    analyticsService.getPrices().then((res) => {
+      setPriceSummaries(res.data?.cropSummaries || []);
     }).catch(() => {});
 
     if (isEdit) {
@@ -80,8 +86,47 @@ export default function AddCropPage({ showToast }) {
     }
   };
 
+  const priceBounds = useMemo(() => {
+    const crop = (form.cropName || '').trim().toLowerCase();
+    if (!crop || !priceSummaries.length) return null;
+
+    const match =
+      priceSummaries.find((s) => (s.cropName || '').toLowerCase() === crop) ||
+      priceSummaries.find((s) => {
+        const sc = (s.cropName || '').toLowerCase();
+        return sc.includes(crop) || crop.includes(sc);
+      });
+    if (!match) return null;
+
+    const unit = (form.unit || 'kg').toLowerCase();
+    const factor = unit === 'kg' ? 0.01 : unit === 'tonne' ? 10 : 1;
+    const min = Math.round(Number(match.minPrice || 0) * factor * 100) / 100;
+    const max = Math.round(Number(match.maxPrice || 0) * factor * 100) / 100;
+    if (min <= 0 && max <= 0) return null;
+
+    return {
+      cropName: match.cropName,
+      min,
+      max,
+      unit,
+    };
+  }, [form.cropName, form.unit, priceSummaries]);
+
+  const numericPrice = Number(form.pricePerUnit);
+  const isBelowMin =
+    Boolean(priceBounds && form.pricePerUnit !== '' && !Number.isNaN(numericPrice) && numericPrice > 0 && numericPrice < priceBounds.min);
+  const isAboveMax =
+    Boolean(priceBounds && form.pricePerUnit !== '' && !Number.isNaN(numericPrice) && numericPrice > priceBounds.max);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isAboveMax) {
+      showToast(
+        `Price cannot exceed the current maximum market price of ₹${priceBounds.max}/${priceBounds.unit} for ${priceBounds.cropName}.`,
+        'error'
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       if (isEdit) {
@@ -197,7 +242,7 @@ export default function AddCropPage({ showToast }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Quantity *</label>
               <input
@@ -231,21 +276,38 @@ export default function AddCropPage({ showToast }) {
                 step="any"
                 value={form.pricePerUnit}
                 onChange={(e) => setForm({ ...form, pricePerUnit: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+                className={`w-full bg-slate-50 border rounded-xl px-3 py-2.5 text-sm ${
+                  isAboveMax ? 'border-red-400 bg-red-50' : isBelowMin ? 'border-amber-400 bg-amber-50' : 'border-slate-200'
+                }`}
               />
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Cultivation</label>
-              <select
-                value={form.cultivationType}
-                onChange={(e) => setForm({ ...form, cultivationType: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
-              >
-                <option value="CONVENTIONAL">Conventional</option>
-                <option value="ORGANIC">Organic</option>
-              </select>
-            </div>
           </div>
+
+          {priceBounds && (
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-agri-900 bg-agri-50 border border-agri-200 rounded-xl px-3.5 py-2.5">
+                Current Market Range for <span className="font-bold">{priceBounds.cropName}</span>: Min{' '}
+                <span className="font-bold">₹{priceBounds.min}/{priceBounds.unit}</span> · Max{' '}
+                <span className="font-bold">₹{priceBounds.max}/{priceBounds.unit}</span>
+              </div>
+              {isBelowMin && (
+                <div className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Warning: Your price (₹{numericPrice}/{priceBounds.unit}) is below the current minimum market price (₹{priceBounds.min}/{priceBounds.unit}). You can still keep this price if you wish.
+                  </span>
+                </div>
+              )}
+              {isAboveMax && (
+                <div className="flex items-start gap-2 text-xs text-red-800 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
+                  <ShieldAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <span>
+                    Price cannot exceed the current maximum market price of ₹{priceBounds.max}/{priceBounds.unit} for {priceBounds.cropName}.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -384,7 +446,7 @@ export default function AddCropPage({ showToast }) {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || isAboveMax}
             className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-editorial text-sm transition-colors"
           >
             {submitting ? 'Saving...' : isEdit ? 'Update Crop Listing' : 'Publish Crop Listing'}

@@ -148,11 +148,6 @@ export default function CropDetailsPage({ showToast }) {
                 <span className="bg-ivory/95 backdrop-blur-sm text-agri-900 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm">
                   {crop.categoryName}
                 </span>
-                {crop.cultivationType === 'ORGANIC' && (
-                  <span className="bg-agri-900 text-gold-300 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm flex items-center gap-1">
-                    <Leaf className="w-3.5 h-3.5" /> Organic
-                  </span>
-                )}
               </div>
             </div>
 

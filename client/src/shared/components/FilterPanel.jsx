@@ -157,18 +157,6 @@ export default function FilterPanel({
             </div>
           )}
         </div>
-
-        <label className="flex items-center gap-2 text-xs font-semibold text-charcoal cursor-pointer">
-          <input
-            type="checkbox"
-            checked={filters.cultivationType === 'ORGANIC'}
-            onChange={(e) =>
-              onChange({ ...filters, cultivationType: e.target.checked ? 'ORGANIC' : '' })
-            }
-            className="w-4 h-4 accent-agri-800 rounded"
-          />
-          Organic harvests only
-        </label>
       </div>
     </div>
   );

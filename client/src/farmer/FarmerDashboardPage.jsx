@@ -5,8 +5,6 @@ import {
   Plus,
   Package,
   MessageSquare,
-  ShieldCheck,
-  Upload,
   Check,
   X,
   Phone,
@@ -27,11 +25,6 @@ export default function FarmerDashboardPage({ showToast }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const [docType, setDocType] = useState('LAND_RECORD_7_12');
-  const [docNumber, setDocNumber] = useState('');
-  const [docFile, setDocFile] = useState(null);
-  const [uploadingDoc, setUploadingDoc] = useState(false);
 
   const loadAll = async () => {
     setLoading(true);
@@ -64,55 +57,6 @@ export default function FarmerDashboardPage({ showToast }) {
       .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
     return { completedRevenue };
   }, [orders]);
-
-  const handleToggleLocationConsent = async () => {
-    if (!profile) return;
-    try {
-      const res = await farmerService.updateProfile({
-        fullName: profile.fullName,
-        state: profile.state,
-        district: profile.district,
-        village: profile.village,
-        farmAddress: profile.farmAddress,
-        latitude: profile.latitude,
-        longitude: profile.longitude,
-        showExactLocation: !profile.showExactLocation,
-      });
-      setProfile(res.data);
-      showToast(
-        res.data.showExactLocation
-          ? 'Exact pickup coordinates enabled for buyers.'
-          : 'Privacy enabled: only approximate district area is shown publicly.',
-        'info'
-      );
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
-  };
-
-  const handleDocUpload = async (e) => {
-    e.preventDefault();
-    if (!docFile) {
-      showToast('Please select a supporting document file.', 'error');
-      return;
-    }
-    setUploadingDoc(true);
-    try {
-      const fd = new FormData();
-      fd.append('documentType', docType);
-      fd.append('documentNumber', docNumber);
-      fd.append('file', docFile);
-      await farmerService.uploadDocument(fd);
-      showToast('Document uploaded and preliminary checks recorded.', 'success');
-      setDocNumber('');
-      setDocFile(null);
-      loadAll();
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      setUploadingDoc(false);
-    }
-  };
 
   const handleEnquiryAction = async (id, status) => {
     const reply = status === 'ACCEPTED' ? 'Available for pickup. Please call to coordinate.' : 'Currently out of stock.';
@@ -206,109 +150,45 @@ export default function FarmerDashboardPage({ showToast }) {
         ))}
       </div>
 
-      {/* Inventory Chart + Verification / Privacy */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="bg-white rounded-2xl border border-line p-6 shadow-card lg:col-span-7 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-display text-xl font-semibold text-charcoal">Listed Quantities</h3>
-              <p className="text-xs text-sage-500 mt-0.5">Live stock across your active crop listings.</p>
-            </div>
-            <Sprout className="w-5 h-5 text-agri-600" />
+      {/* Inventory Chart */}
+      <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-display text-xl font-semibold text-charcoal">Listed Quantities</h3>
+            <p className="text-xs text-sage-500 mt-0.5">Live stock across your active crop listings.</p>
           </div>
-          {dashboard?.cropBreakdown?.length ? (
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dashboard.cropBreakdown} barCategoryGap="28%">
-                  <defs>
-                    <linearGradient id="farmerBar" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#1E4D38" />
-                      <stop offset="100%" stopColor="#6C9476" />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
-                  <XAxis dataKey="cropName" tick={{ fontSize: 11, fill: '#566352' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#fff',
-                      border: '1px solid #E4DDD0',
-                      borderRadius: '14px',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Bar dataKey="quantity" fill="url(#farmerBar)" radius={[10, 10, 4, 4]} maxBarSize={48} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <div className="py-12 text-center text-sm text-sage-400">
-              No crops listed yet. Publish your first harvest to see live charts.
-            </div>
-          )}
+          <Sprout className="w-5 h-5 text-agri-600" />
         </div>
-
-        <div className="bg-white rounded-2xl border border-line p-6 shadow-card lg:col-span-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-xl font-semibold text-charcoal flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-agri-700" /> Privacy &amp; KYC
-            </h3>
-            <span className="text-[10px] font-bold uppercase tracking-wider bg-earth-100 text-earth-700 px-2.5 py-1 rounded-full">
-              {profile?.verificationStatus}
-            </span>
+        {dashboard?.cropBreakdown?.length ? (
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dashboard.cropBreakdown} barCategoryGap="28%">
+                <defs>
+                  <linearGradient id="farmerBar" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#1E4D38" />
+                    <stop offset="100%" stopColor="#6C9476" />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
+                <XAxis dataKey="cropName" tick={{ fontSize: 11, fill: '#566352' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#fff',
+                    border: '1px solid #E4DDD0',
+                    borderRadius: '14px',
+                    fontSize: '12px',
+                  }}
+                />
+                <Bar dataKey="quantity" fill="url(#farmerBar)" radius={[10, 10, 4, 4]} maxBarSize={48} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-
-          <label className="flex items-center justify-between gap-3 bg-agri-50 border border-agri-200 rounded-xl p-3.5 text-xs font-semibold text-agri-900 cursor-pointer">
-            <span>Show exact farm pickup coordinates publicly</span>
-            <input
-              type="checkbox"
-              checked={Boolean(profile?.showExactLocation)}
-              onChange={handleToggleLocationConsent}
-              className="w-4 h-4 accent-agri-800 shrink-0"
-            />
-          </label>
-
-          <form onSubmit={handleDocUpload} className="space-y-3 pt-3 border-t border-line">
-            <div className="text-xs font-bold text-charcoal">Upload Supporting Document</div>
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={docType}
-                onChange={(e) => setDocType(e.target.value)}
-                className="bg-cream border border-line rounded-xl px-2.5 py-2 text-xs font-semibold"
-              >
-                <option value="LAND_RECORD_7_12">7/12 / RTC Record</option>
-                <option value="FARMER_ID">Farmer ID</option>
-                <option value="AADHAR">Aadhaar</option>
-                <option value="PAN">PAN</option>
-              </select>
-              <input
-                type="text"
-                required
-                placeholder="Doc Ref Number"
-                value={docNumber}
-                onChange={(e) => setDocNumber(e.target.value)}
-                className="bg-cream border border-line rounded-xl px-3 py-2 text-xs"
-              />
-            </div>
-            <label className="flex items-center gap-2 cursor-pointer border border-dashed border-sage-300 bg-cream rounded-xl p-3 text-xs font-medium text-sage-600 hover:border-agri-600 transition-colors">
-              <Upload className="w-4 h-4 text-terracotta-500 shrink-0" />
-              <span className="truncate">{docFile ? docFile.name : 'Choose PDF / JPG / PNG (max 5 MB)'}</span>
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                onChange={(e) => setDocFile(e.target.files?.[0] || null)}
-                className="hidden"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={uploadingDoc}
-              className="w-full bg-agri-900 hover:bg-agri-800 text-ivory font-semibold py-2.5 rounded-full text-xs transition-colors"
-            >
-              {uploadingDoc ? 'Checking & Uploading...' : 'Upload & Run Format Check'}
-            </button>
-          </form>
-        </div>
+        ) : (
+          <div className="py-12 text-center text-sm text-sage-400">
+            No crops listed yet. Publish your first harvest to see live charts.
+          </div>
+        )}
       </div>
 
       {/* Enquiries & Pickup Orders */}

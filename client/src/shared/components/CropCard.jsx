@@ -29,11 +29,6 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
           <span className="bg-ivory/95 backdrop-blur-sm text-agri-900 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
             {crop.categoryName}
           </span>
-          {crop.cultivationType === 'ORGANIC' && (
-            <span className="bg-agri-900 text-gold-300 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full inline-flex items-center gap-1">
-              <Sprout className="w-3 h-3" /> Organic
-            </span>
-          )}
         </div>
 
         {/* Favourite toggle */}
