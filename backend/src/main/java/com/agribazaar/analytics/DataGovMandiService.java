@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Integrates with India's Open Government Data (data.gov.in) AGMARKNET Daily Mandi Price API:
@@ -95,12 +96,19 @@ public class DataGovMandiService {
             log.info("DATAGOV_API_KEY not configured — keeping demo reference prices until key is added in application-local.yml.");
             return;
         }
-        try {
-            Map<String, Object> result = syncLiveMandiPrices(null, defaultState);
-            log.info("Startup AGMARKNET {} sync completed: {}", defaultState, result.get("message"));
-        } catch (Exception ex) {
-            log.warn("Startup AGMARKNET sync skipped due to error: {}", ex.getMessage());
-        }
+        // Run asynchronously so serverless cold starts don't block waiting on external AGMARKNET HTTP calls
+        CompletableFuture.runAsync(() -> {
+            try {
+                if (marketPriceRepository.countByDemoDataFalse() > 0) {
+                    log.info("Live AGMARKNET prices already present in DB — skipping blocking startup sync.");
+                    return;
+                }
+                Map<String, Object> result = syncLiveMandiPrices(null, defaultState);
+                log.info("Startup AGMARKNET {} sync completed: {}", defaultState, result.get("message"));
+            } catch (Exception ex) {
+                log.warn("Startup AGMARKNET sync skipped due to error: {}", ex.getMessage());
+            }
+        });
     }
 
     public void ensureLivePricesIfConfigured() {
