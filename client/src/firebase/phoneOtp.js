@@ -8,6 +8,8 @@ import { auth } from "./firebase";
 let recaptchaVerifier = null;
 let recaptchaContainerEl = null;
 let confirmationResult = null;
+let demoOtpCode = null;
+let demoOtpMobile = null;
 
 // DEVELOPMENT DEMO ONLY:
 // Disable app verification only in dev mode, or when explicitly opted in via VITE_FIREBASE_TEST_OTP=true.
@@ -18,8 +20,12 @@ if (isFirebaseTestOtpMode) {
   auth.settings.appVerificationDisabledForTesting = true;
 }
 
-export const resetOtpSession = () => {
+export const resetOtpSession = ({ keepDemo = false } = {}) => {
   confirmationResult = null;
+  if (!keepDemo) {
+    demoOtpCode = null;
+    demoOtpMobile = null;
+  }
   if (recaptchaVerifier) {
     try {
       recaptchaVerifier.clear();
@@ -37,6 +43,9 @@ export const sendTestOtp = async (mobileNumber) => {
   if (!/^\d{10}$/.test(mobileNumber)) {
     throw new Error("Enter a valid 10-digit mobile number.");
   }
+
+  demoOtpCode = null;
+  demoOtpMobile = null;
 
   const container = document.getElementById("recaptcha-container");
   if (!container) {
@@ -58,20 +67,41 @@ export const sendTestOtp = async (mobileNumber) => {
       phoneNumber,
       recaptchaVerifier
     );
-    return true;
+    return { mode: "firebase" };
   } catch (error) {
+    const code = error?.code || "";
+    const msg = error?.message || "";
+    if (
+      code === "auth/billing-not-enabled" ||
+      msg.includes("billing-not-enabled")
+    ) {
+      demoOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+      demoOtpMobile = mobileNumber;
+      resetOtpSession({ keepDemo: true });
+      return { mode: "demo", demoCode: demoOtpCode };
+    }
     resetOtpSession();
     throw error;
   }
 };
 
 export const verifyTestOtp = async (code) => {
-  if (!confirmationResult) {
-    throw new Error("Please request an OTP first.");
-  }
-
   if (!/^\d{6}$/.test(code)) {
     throw new Error("Enter the 6-digit verification code.");
+  }
+
+  if (demoOtpCode) {
+    if (code !== demoOtpCode) {
+      throw new Error("Invalid verification code. Please check the demo OTP.");
+    }
+    const verifiedPhone = `+91${demoOtpMobile}`;
+    demoOtpCode = null;
+    demoOtpMobile = null;
+    return { user: { phoneNumber: verifiedPhone }, mode: "demo" };
+  }
+
+  if (!confirmationResult) {
+    throw new Error("Please request an OTP first.");
   }
 
   const result = await confirmationResult.confirm(code);

@@ -42,12 +42,14 @@ export default function FarmerRegisterPage({ showToast }) {
   const [otpVerified, setOtpVerified] = useState(false);
   const [verifiedMobileNumber, setVerifiedMobileNumber] = useState('');
   const [otpLoading, setOtpLoading] = useState(false);
+  const [demoOtpHint, setDemoOtpHint] = useState('');
 
   const clearOtpState = () => {
     setOtpSent(false);
     setOtpVerified(false);
     setVerifiedMobileNumber('');
     setOtpCode('');
+    setDemoOtpHint('');
   };
 
   useEffect(() => {
@@ -104,17 +106,26 @@ export default function FarmerRegisterPage({ showToast }) {
 
     setOtpLoading(true);
     try {
-      await sendTestOtp(form.mobileNumber);
+      const otpResult = await sendTestOtp(form.mobileNumber);
       setOtpSent(true);
       setOtpVerified(false);
       setVerifiedMobileNumber('');
       setOtpCode('');
-      showToast(
-        isFirebaseTestOtpMode
-          ? 'Test OTP request successful. Enter your configured Firebase test code.'
-          : 'OTP sent! Enter the 6-digit verification code.',
-        'success'
-      );
+      if (otpResult?.mode === 'demo' && otpResult.demoCode) {
+        setDemoOtpHint(otpResult.demoCode);
+        showToast(
+          `Firebase SMS billing is not enabled. Demo OTP: ${otpResult.demoCode}`,
+          'success'
+        );
+      } else {
+        setDemoOtpHint('');
+        showToast(
+          isFirebaseTestOtpMode
+            ? 'Test OTP request successful. Enter your configured Firebase test code.'
+            : 'OTP sent! Enter the 6-digit verification code.',
+          'success'
+        );
+      }
     } catch (err) {
       showToast(err.message || 'Failed to request OTP.', 'error');
     } finally {
@@ -264,11 +275,15 @@ export default function FarmerRegisterPage({ showToast }) {
                       {otpLoading ? 'Checking...' : 'Verify OTP'}
                     </button>
                   </div>
-                  {isFirebaseTestOtpMode && (
+                  {demoOtpHint ? (
+                    <p className="text-[11px] text-amber-700 font-semibold">
+                      Demo mode (Firebase SMS billing not enabled): enter OTP {demoOtpHint}
+                    </p>
+                  ) : isFirebaseTestOtpMode ? (
                     <p className="text-[11px] text-slate-500">
                       Development demo: use the Firebase test verification code configured in your project.
                     </p>
-                  )}
+                  ) : null}
                 </div>
               )}
             </div>
