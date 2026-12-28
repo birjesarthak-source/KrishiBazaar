@@ -1,0 +1,28 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "client",
+      "rewrites": [
+        { "source": "/(.*)", "destination": "/index.html" }
+      ]
+    },
+    "backend": {
+      "root": "backend",
+      "runtime": "container"
+    },
+    "voice-ai": {
+      "root": "voice-ai-service",
+      "entrypoint": "app.main:app",
+      "rewrites": [
+        { "source": "/voice-ai/:path(.*)?", "destination": "/:path" }
+      ]
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/uploads/(.*)", "destination": { "service": "backend" } },
+    { "source": "/voice-ai/(.*)", "destination": { "service": "voice-ai" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
+}

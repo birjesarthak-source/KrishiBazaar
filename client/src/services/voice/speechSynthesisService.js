@@ -10,7 +10,7 @@ const VOICE_AI_BASE = (
   import.meta.env.VITE_VOICE_AI_URL ||
   (import.meta.env.DEV
     ? 'http://127.0.0.1:8090'
-    : 'https://krishibazaar-voice-ai.onrender.com')
+    : '/voice-ai')
 ).replace(/\/$/, '');
 
 let activeUtterance = null;
