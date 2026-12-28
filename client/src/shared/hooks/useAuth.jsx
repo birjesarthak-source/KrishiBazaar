@@ -46,6 +46,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user && token),
         isFarmer: user?.role === 'FARMER',
         isCustomer: user?.role === 'CUSTOMER',
+        isAdmin: user?.role === 'ADMIN',
         saveSession,
         updateUserSummary,
         logout,

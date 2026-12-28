@@ -19,6 +19,7 @@ const FarmerDashboardPage = lazy(() => import('./farmer/FarmerDashboardPage'));
 const AddCropPage = lazy(() => import('./farmer/AddCropPage'));
 const ManageCropsPage = lazy(() => import('./farmer/ManageCropsPage'));
 const AnalyticsDashboardPage = lazy(() => import('./analytics/AnalyticsDashboardPage'));
+const AdminDashboardPage = lazy(() => import('./admin/AdminDashboardPage'));
 
 export default function App() {
   const [toasts, setToasts] = useState([]);
@@ -118,6 +119,16 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRole="CUSTOMER">
                     <CustomerDashboardPage showToast={showToast} />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Admin Protected Route */}
+              <Route
+                path="/admin/dashboard"
+                element={
+                  <ProtectedRoute allowedRole="ADMIN">
+                    <AdminDashboardPage showToast={showToast} />
                   </ProtectedRoute>
                 }
               />

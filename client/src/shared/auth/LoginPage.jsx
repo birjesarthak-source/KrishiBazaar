@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, KeyRound, Sprout, ShoppingBag } from 'lucide-react';
+import { ArrowRight, KeyRound, Sprout, ShoppingBag, ShieldCheck } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import { KrishiMark } from '../components/KrishiLogo';
@@ -28,7 +28,9 @@ export default function LoginPage({ showToast }) {
       const res = await authService.login(identifier.trim(), password);
       saveSession(res.data);
       showToast(`Welcome back, ${res.data.user.fullName}!`, 'success');
-      if (res.data.user.role === 'FARMER') {
+      if (res.data.user.role === 'ADMIN') {
+        navigate('/admin/dashboard');
+      } else if (res.data.user.role === 'FARMER') {
         navigate('/farmer/dashboard');
       } else {
         navigate('/customer/dashboard');
@@ -61,7 +63,10 @@ export default function LoginPage({ showToast }) {
   };
 
   const fillDemoAccount = (role) => {
-    if (role === 'FARMER') {
+    if (role === 'ADMIN') {
+      setIdentifier('9000000000');
+      setPassword('admin123');
+    } else if (role === 'FARMER') {
       setIdentifier('9845012345');
       setPassword('farmer123');
     } else {
@@ -142,20 +147,27 @@ export default function LoginPage({ showToast }) {
               <div className="text-[10px] font-bold text-sage-400 uppercase tracking-[0.14em] text-center">
                 Try Demo Accounts
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => fillDemoAccount('FARMER')}
-                  className="bg-agri-50 hover:bg-agri-100 text-agri-900 border border-agri-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                  className="bg-agri-50 hover:bg-agri-100 text-agri-900 border border-agri-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
                 >
-                  <Sprout className="w-3.5 h-3.5 text-agri-700" /> Demo Farmer
+                  <Sprout className="w-3.5 h-3.5 text-agri-700" /> Farmer
                 </button>
                 <button
                   type="button"
                   onClick={() => fillDemoAccount('CUSTOMER')}
-                  className="bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-700 border border-terracotta-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                  className="bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-700 border border-terracotta-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5 text-terracotta-500" /> Demo Buyer
+                  <ShoppingBag className="w-3.5 h-3.5 text-terracotta-500" /> Buyer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fillDemoAccount('ADMIN')}
+                  className="bg-earth-50 hover:bg-earth-100 text-earth-700 border border-earth-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-earth-600" /> Admin
                 </button>
               </div>
             </div>

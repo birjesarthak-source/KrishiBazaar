@@ -69,6 +69,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/assistant/command").permitAll()
                         .requestMatchers("/api/assistant/history").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/crops/**", "/uploads/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/farmers/**").hasRole("FARMER")
                         .requestMatchers("/api/customers/**").hasRole("CUSTOMER")
                         .requestMatchers("/api/enquiries/**", "/api/orders/**").authenticated()

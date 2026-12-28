@@ -64,10 +64,23 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         seedCategories();
+        seedAdminAccount();
         seedDemoAccountsAndCrops();
         seedKarnatakaShowcaseListings();
         seedDemoMarketPrices();
         seedDemoDemandSignals();
+    }
+
+    private void seedAdminAccount() {
+        if (userRepository.findByMobileNumber("9000000000").isPresent()) return;
+        User admin = new User();
+        admin.setFullName("KrishiBazaar Admin");
+        admin.setMobileNumber("9000000000");
+        admin.setEmail("admin@krishibazaar.in");
+        admin.setPasswordHash(passwordEncoder.encode("admin123"));
+        admin.setRole(UserRole.ADMIN);
+        admin.setActive(true);
+        userRepository.save(admin);
     }
 
     private void seedCategories() {

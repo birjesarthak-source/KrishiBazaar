@@ -14,7 +14,7 @@ import { useAuth } from '../hooks/useAuth';
 import KrishiLogo from './KrishiLogo';
 
 export default function Navbar({ onToggleVoice, voiceOpen }) {
-  const { user, isAuthenticated, isFarmer, isCustomer, logout } = useAuth();
+  const { user, isAuthenticated, isFarmer, isCustomer, isAdmin, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -58,6 +58,11 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
           {isCustomer && (
             <NavLink to="/customer/dashboard" className={navLinkClass}>
               <LayoutDashboard className="w-3.5 h-3.5" /> My Orders
+            </NavLink>
+          )}
+          {isAdmin && (
+            <NavLink to="/admin/dashboard" className={navLinkClass}>
+              <LayoutDashboard className="w-3.5 h-3.5" /> Admin Verify
             </NavLink>
           )}
         </nav>
@@ -150,6 +155,11 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
           {isCustomer && (
             <Link to="/customer/dashboard" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-agri-900 bg-agri-100">
               My Orders & Saved
+            </Link>
+          )}
+          {isAdmin && (
+            <Link to="/admin/dashboard" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-agri-900 bg-agri-100">
+              Admin Verify
             </Link>
           )}
           {isAuthenticated ? (
