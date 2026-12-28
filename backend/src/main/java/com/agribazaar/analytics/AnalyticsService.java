@@ -7,6 +7,7 @@ import com.agribazaar.order.EnquiryRepository;
 import com.agribazaar.order.Order;
 import com.agribazaar.order.OrderItem;
 import com.agribazaar.order.OrderRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -17,11 +18,17 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Provides Agricultural Supply, Demand (actual vs estimated), Market Prices (demo/verified tagged),
- * Price Trends, and Indicative Crop Recommendations.
+ * Karnataka-scoped Agricultural Analytics Engine combining:
+ * 1. Live AGMARKNET mandi prices (with outlier filtering, IQR trimming, and median stats)
+ * 2. Live Open-Meteo 7-day weather & ET0 advisory for all 31 Karnataka districts
+ * 3. Platform supply & demand signals normalized to kg for apples-to-apples farm-vs-mandi comparison
+ * 4. District-specific agro-climatic crop scoring & transparent human-readable recommendations
  */
 @Service
 public class AnalyticsService {
+
+    private static final BigDecimal MIN_VALID_MODAL_PRICE = BigDecimal.valueOf(50);
+    private static final BigDecimal MAX_VALID_MODAL_PRICE = BigDecimal.valueOf(500000);
 
     private final CropListingRepository listingRepository;
     private final MarketPriceRepository marketPriceRepository;
@@ -29,6 +36,10 @@ public class AnalyticsService {
     private final EnquiryRepository enquiryRepository;
     private final OrderRepository orderRepository;
     private final DataGovMandiService dataGovMandiService;
+    private final WeatherAdvisoryService weatherAdvisoryService;
+    private final String defaultState;
+    private final String defaultDistrict;
+    private final boolean strictScope;
 
     public AnalyticsService(
             CropListingRepository listingRepository,
@@ -36,7 +47,11 @@ public class AnalyticsService {
             CropDemandRepository demandRepository,
             EnquiryRepository enquiryRepository,
             OrderRepository orderRepository,
-            DataGovMandiService dataGovMandiService
+            DataGovMandiService dataGovMandiService,
+            WeatherAdvisoryService weatherAdvisoryService,
+            @Value("${app.region.default-state:Karnataka}") String defaultState,
+            @Value("${app.region.default-district:Kolar}") String defaultDistrict,
+            @Value("${app.region.strict-scope:true}") boolean strictScope
     ) {
         this.listingRepository = listingRepository;
         this.marketPriceRepository = marketPriceRepository;
@@ -44,10 +59,15 @@ public class AnalyticsService {
         this.enquiryRepository = enquiryRepository;
         this.orderRepository = orderRepository;
         this.dataGovMandiService = dataGovMandiService;
+        this.weatherAdvisoryService = weatherAdvisoryService;
+        this.defaultState = (defaultState == null || defaultState.isBlank()) ? "Karnataka" : defaultState.trim();
+        this.defaultDistrict = (defaultDistrict == null || defaultDistrict.isBlank()) ? "Kolar" : defaultDistrict.trim();
+        this.strictScope = strictScope;
     }
 
     public Map<String, Object> getSupplyAnalytics() {
-        List<CropListing> available = listingRepository.findByStatusOrderByCreatedAtDesc("AVAILABLE");
+        List<CropListing> allAvailable = listingRepository.findByStatusOrderByCreatedAtDesc("AVAILABLE");
+        List<CropListing> available = filterListingsByScope(allAvailable);
 
         Map<String, List<CropListing>> byCrop = available.stream()
                 .collect(Collectors.groupingBy(CropListing::getCropName));
@@ -57,14 +77,18 @@ public class AnalyticsService {
                     String crop = entry.getKey();
                     List<CropListing> list = entry.getValue();
                     long farmerCount = list.stream().map(c -> c.getFarmer().getId()).distinct().count();
-                    BigDecimal totalQty = list.stream().map(CropListing::getQuantityAvailable)
+                    BigDecimal totalQtyKg = list.stream()
+                            .map(c -> toKg(c.getQuantityAvailable(), c.getUnit()))
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    BigDecimal avgFarmPricePerKg = computeAvgFarmPricePerKg(list);
+
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("cropName", crop);
                     row.put("farmerCount", farmerCount);
                     row.put("listingCount", (long) list.size());
-                    row.put("totalQuantity", totalQty);
-                    row.put("unit", list.get(0).getUnit());
+                    row.put("totalQuantity", totalQtyKg.setScale(1, RoundingMode.HALF_UP));
+                    row.put("unit", "kg");
+                    row.put("avgFarmPricePerKg", avgFarmPricePerKg);
                     return row;
                 })
                 .sorted((a, b) -> Long.compare(
@@ -79,24 +103,32 @@ public class AnalyticsService {
         List<Map<String, Object>> regionalSupply = byRegion.entrySet().stream()
                 .map(entry -> {
                     String[] parts = entry.getKey().split(" - ", 2);
-                    BigDecimal qty = entry.getValue().stream().map(CropListing::getQuantityAvailable)
+                    BigDecimal qtyKg = entry.getValue().stream()
+                            .map(c -> toKg(c.getQuantityAvailable(), c.getUnit()))
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("state", parts[0]);
                     row.put("district", parts.length > 1 ? parts[1] : "");
                     row.put("regionLabel", entry.getKey());
                     row.put("listingCount", entry.getValue().size());
-                    row.put("totalQuantity", qty);
+                    row.put("totalQuantity", qtyKg.setScale(1, RoundingMode.HALF_UP));
+                    row.put("unit", "kg");
                     return row;
                 })
+                .sorted((a, b) -> Integer.compare(
+                        ((Number) b.get("listingCount")).intValue(),
+                        ((Number) a.get("listingCount")).intValue()
+                ))
                 .toList();
 
-        return Map.of(
-                "dataLabel", "Live Platform Supply (MySQL crop_listings)",
-                "totalAvailableListings", available.size(),
-                "cropSupply", cropSupply,
-                "regionalSupply", regionalSupply
-        );
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("regionScope", defaultState);
+        res.put("dataLabel", "Live Platform Supply (" + defaultState + " crop_listings, normalized to kg)");
+        res.put("totalAvailableListings", available.size());
+        res.put("totalPlatformListingsAllIndia", allAvailable.size());
+        res.put("cropSupply", cropSupply);
+        res.put("regionalSupply", regionalSupply);
+        return res;
     }
 
     public Map<String, Object> getDemandAnalytics() {
@@ -104,17 +136,18 @@ public class AnalyticsService {
         List<Enquiry> enquiries = enquiryRepository.findAll();
         List<Order> orders = orderRepository.findAll();
 
-        // Aggregate live enquiries and orders by crop directly from transactional tables
         Map<String, Long> actualEnquiriesByCrop = enquiries.stream()
+                .filter(e -> !strictScope || matchesState(e.getCropListing().getFarmer().getState()))
                 .collect(Collectors.groupingBy(e -> e.getCropListing().getCropName(), Collectors.counting()));
 
         Map<String, BigDecimal> actualOrderQtyByCrop = new HashMap<>();
         for (Order o : orders) {
             if ("CANCELLED".equalsIgnoreCase(o.getStatus())) continue;
             for (OrderItem item : o.getItems()) {
+                if (strictScope && !matchesState(item.getCropListing().getFarmer().getState())) continue;
                 actualOrderQtyByCrop.merge(
                         item.getCropListing().getCropName(),
-                        item.getQuantity(),
+                        toKg(item.getQuantity(), item.getCropListing().getUnit()),
                         BigDecimal::add
                 );
             }
@@ -122,6 +155,7 @@ public class AnalyticsService {
 
         List<Map<String, Object>> actualDemand = demandRows.stream()
                 .filter(d -> !d.isEstimatedBaseline())
+                .filter(d -> !strictScope || matchesState(d.getState()) || "All India".equalsIgnoreCase(d.getState()))
                 .map(d -> {
                     long liveEnq = actualEnquiriesByCrop.getOrDefault(d.getCropName(), 0L);
                     BigDecimal liveOrderQty = actualOrderQtyByCrop.getOrDefault(d.getCropName(), BigDecimal.ZERO);
@@ -141,7 +175,7 @@ public class AnalyticsService {
                 .map(d -> {
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("cropName", d.getCropName());
-                    row.put("state", d.getState());
+                    row.put("state", defaultState);
                     row.put("estimatedDemandScore", d.getEstimatedSeasonalDemandScore());
                     row.put("periodLabel", d.getPeriodLabel());
                     row.put("sourceType", "ESTIMATED_SEASONAL_BASELINE");
@@ -149,21 +183,19 @@ public class AnalyticsService {
                 })
                 .toList();
 
-        return Map.of(
-                "actualDemandNote", "Measured from real searches, enquiries, and non-cancelled orders in KrishiBazaar.",
-                "estimatedDemandNote", "Indicative seasonal baselines for reference only — clearly separated from actual customer demand.",
-                "actualDemand", actualDemand,
-                "estimatedDemand", estimatedDemand
-        );
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("regionScope", defaultState);
+        res.put("actualDemandNote", "Measured strictly from real searches, enquiries, and non-cancelled orders in " + defaultState + ".");
+        res.put("estimatedDemandNote", "Indicative seasonal baselines for reference only — never mixed into actual demand.");
+        res.put("actualDemand", actualDemand);
+        res.put("estimatedDemand", estimatedDemand);
+        return res;
     }
 
     public Map<String, Object> getMarketPrices() {
         dataGovMandiService.ensureLivePricesIfConfigured();
-        List<MarketPrice> all = marketPriceRepository.findAllByOrderByPriceDateAsc();
-        boolean hasLiveRecords = all.stream().anyMatch(m -> !m.isDemoData());
-        List<MarketPrice> activeRows = hasLiveRecords
-                ? all.stream().filter(m -> !m.isDemoData()).toList()
-                : all;
+        List<MarketPrice> activeRows = getFilteredValidMarketPrices();
+        boolean hasLiveRecords = activeRows.stream().anyMatch(m -> !m.isDemoData());
 
         Map<String, List<MarketPrice>> byCrop = activeRows.stream()
                 .collect(Collectors.groupingBy(MarketPrice::getCropName));
@@ -171,43 +203,66 @@ public class AnalyticsService {
         List<Map<String, Object>> cropSummaries = byCrop.entrySet().stream()
                 .map(entry -> {
                     List<MarketPrice> rows = entry.getValue();
+                    List<BigDecimal> modals = rows.stream()
+                            .map(MarketPrice::getAvgPrice)
+                            .sorted()
+                            .toList();
+                    List<BigDecimal> trimmed = trimOutliersIqr(modals);
+
+                    BigDecimal median = computeMedian(trimmed);
                     BigDecimal min = rows.stream().map(MarketPrice::getMinPrice).min(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
                     BigDecimal max = rows.stream().map(MarketPrice::getMaxPrice).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
-                    BigDecimal sumAvg = rows.stream().map(MarketPrice::getAvgPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
-                    BigDecimal avg = sumAvg.divide(BigDecimal.valueOf(rows.size()), 2, RoundingMode.HALF_UP);
+                    BigDecimal avg = trimmed.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                            .divide(BigDecimal.valueOf(Math.max(1, trimmed.size())), 2, RoundingMode.HALF_UP);
+                    BigDecimal medianPerKg = median.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
                     MarketPrice latest = rows.get(rows.size() - 1);
+                    long distinctMarkets = rows.stream().map(MarketPrice::getMarketName).distinct().count();
 
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("cropName", entry.getKey());
                     item.put("avgPrice", avg);
+                    item.put("medianPrice", median);
+                    item.put("medianPricePerKg", medianPerKg);
                     item.put("minPrice", min);
                     item.put("maxPrice", max);
+                    item.put("marketCount", distinctMarkets);
+                    item.put("sampleCount", rows.size());
                     item.put("unit", latest.getUnit());
                     item.put("latestMarket", latest.getMarketName() + ", " + latest.getState());
                     item.put("latestDate", latest.getPriceDate());
                     item.put("dataSource", latest.getDataSource());
                     item.put("isDemoData", latest.isDemoData());
+                    item.put("trendDirection", computeTrendDirection(rows));
                     return item;
                 })
+                .sorted(Comparator.comparingLong(m -> -((Number) m.get("sampleCount")).longValue()))
                 .toList();
 
         Instant lastUpdated = activeRows.stream().map(MarketPrice::getLastUpdated).max(Instant::compareTo).orElse(Instant.now());
 
-        return Map.of(
-                "hasLiveRecords", hasLiveRecords,
-                "disclaimer", hasLiveRecords
-                        ? "Showing live daily mandi prices synced automatically from AGMARKNET (data.gov.in)."
-                        : "Demonstration APMC reference prices are clearly tagged with isDemoData=true until DATAGOV_API_KEY is added in backend/src/main/resources/application-local.yml.",
-                "lastUpdated", lastUpdated,
-                "cropSummaries", cropSummaries,
-                "marketComparisons", activeRows
-        );
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("regionScope", defaultState);
+        res.put("hasLiveRecords", hasLiveRecords);
+        res.put("totalRecords", activeRows.size());
+        res.put("distinctMarkets", activeRows.stream().map(MarketPrice::getMarketName).distinct().count());
+        res.put("disclaimer", hasLiveRecords
+                ? "Showing verified live daily mandi prices from AGMARKNET (data.gov.in) for " + defaultState + ", outlier-cleaned with IQR trimming."
+                : "Demonstration APMC reference prices (isDemoData=true) shown until DATAGOV_API_KEY is configured.");
+        res.put("lastUpdated", lastUpdated);
+        res.put("cropSummaries", cropSummaries);
+        res.put("marketComparisons", activeRows);
+        return res;
     }
 
     public Map<String, Object> getPriceTrends(String cropName) {
-        List<MarketPrice> records = (cropName != null && !cropName.isBlank())
-                ? marketPriceRepository.findByCropNameContainingIgnoreCaseOrderByPriceDateAsc(cropName.trim())
-                : marketPriceRepository.findAllByOrderByPriceDateAsc();
+        List<MarketPrice> records = getFilteredValidMarketPrices();
+        if (cropName != null && !cropName.isBlank()) {
+            String filter = cropName.trim().toLowerCase(Locale.ROOT);
+            records = records.stream()
+                    .filter(r -> r.getCropName() != null && r.getCropName().toLowerCase(Locale.ROOT).contains(filter))
+                    .toList();
+        }
 
         List<Map<String, Object>> points = records.stream().map(r -> {
             Map<String, Object> p = new LinkedHashMap<>();
@@ -217,85 +272,352 @@ public class AnalyticsService {
             p.put("date", r.getPriceDate().toString());
             p.put("minPrice", r.getMinPrice());
             p.put("avgPrice", r.getAvgPrice());
+            p.put("avgPricePerKg", r.getAvgPrice().divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP));
             p.put("maxPrice", r.getMaxPrice());
             p.put("isDemoData", r.isDemoData());
             p.put("dataSource", r.getDataSource());
             return p;
         }).toList();
 
-        return Map.of(
-                "cropFilter", cropName != null ? cropName : "ALL",
-                "points", points
-        );
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("regionScope", defaultState);
+        res.put("cropFilter", cropName != null ? cropName : "ALL");
+        res.put("distinctDates", records.stream().map(MarketPrice::getPriceDate).distinct().count());
+        res.put("points", points);
+        return res;
     }
 
-    public Map<String, Object> getCropRecommendations(String state, String season) {
-        List<CropListing> available = listingRepository.findByStatusOrderByCreatedAtDesc("AVAILABLE");
-        List<MarketPrice> prices = marketPriceRepository.findAllByOrderByPriceDateAsc();
+    public Map<String, Object> getCropRecommendations(String state, String season, String district) {
+        KarnatakaAgroProfile.DistrictProfile dp = KarnatakaAgroProfile.resolve(
+                (district != null && !district.isBlank()) ? district : defaultDistrict
+        );
+        String targetSeason = (season != null && !season.isBlank()) ? season : detectCurrentSeason();
+        String targetState = (state != null && !state.isBlank()) ? state.trim() : defaultState;
+
+        List<CropListing> available = filterListingsByScope(listingRepository.findByStatusOrderByCreatedAtDesc("AVAILABLE"));
+        List<MarketPrice> validPrices = getFilteredValidMarketPrices();
         List<CropDemand> demands = demandRepository.findAllByOrderByEnquiryCountDesc();
+        Map<String, Object> weather = weatherAdvisoryService.getAgroWeather(targetState, dp.name());
 
         Map<String, Long> supplyCounts = available.stream()
-                .collect(Collectors.groupingBy(CropListing::getCropName, Collectors.counting()));
+                .collect(Collectors.groupingBy(c -> c.getCropName().toLowerCase(Locale.ROOT), Collectors.counting()));
 
-        Map<String, List<MarketPrice>> priceByCrop = prices.stream()
-                .collect(Collectors.groupingBy(MarketPrice::getCropName));
+        Map<String, List<MarketPrice>> priceByCrop = validPrices.stream()
+                .collect(Collectors.groupingBy(m -> m.getCropName().toLowerCase(Locale.ROOT)));
 
-        String targetSeason = (season != null && !season.isBlank()) ? season : detectCurrentSeason();
-        String targetState = (state != null && !state.isBlank()) ? state.trim() : "All Regions";
-
-        List<Map<String, Object>> suggestions = new ArrayList<>();
+        List<String> seasonalForDistrict = dp.seasonalCrops().getOrDefault(targetSeason, dp.signatureCrops());
         Set<String> candidateCrops = new LinkedHashSet<>();
-        demands.forEach(d -> candidateCrops.add(d.getCropName()));
-        priceByCrop.keySet().forEach(candidateCrops::add);
+        candidateCrops.addAll(seasonalForDistrict);
+        candidateCrops.addAll(dp.signatureCrops());
 
+        // Add high-coverage live AGMARKNET crops only as secondary candidates
+        validPrices.stream()
+                .collect(Collectors.groupingBy(MarketPrice::getCropName, Collectors.counting()))
+                .entrySet().stream()
+                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .limit(5)
+                .forEach(e -> candidateCrops.add(e.getKey()));
+
+        double avgMaxTemp = toDouble(weather.get("avgMaxTempC"), 29.0);
+        double rain7d = toDouble(weather.get("totalRainfall7dMm"), 0.0);
+
+        List<Map<String, Object>> scored = new ArrayList<>();
         for (String crop : candidateCrops) {
-            long activeSuppliers = supplyCounts.getOrDefault(crop, 0L);
-            List<MarketPrice> pList = priceByCrop.getOrDefault(crop, List.of());
-            BigDecimal avgMandiPrice = pList.isEmpty()
-                    ? BigDecimal.ZERO
-                    : pList.get(pList.size() - 1).getAvgPrice();
+            String key = crop.toLowerCase(Locale.ROOT);
+            boolean isSeasonalMatch = seasonalForDistrict.stream().anyMatch(s -> matchesCropLoose(s, crop));
+            boolean isSignatureMatch = dp.signatureCrops().stream().anyMatch(s -> matchesCropLoose(s, crop));
 
-            String trendDirection = "Stable";
-            if (pList.size() >= 2) {
-                BigDecimal first = pList.get(0).getAvgPrice();
-                BigDecimal last = pList.get(pList.size() - 1).getAvgPrice();
-                if (last.compareTo(first) > 0) trendDirection = "Upward";
-                else if (last.compareTo(first) < 0) trendDirection = "Softening";
+            List<MarketPrice> pList = findMatchingPrices(priceByCrop, crop);
+            BigDecimal medianPriceQtl = BigDecimal.ZERO;
+            String trendDirection = "Insufficient History";
+            long marketCount = 0;
+
+            if (!pList.isEmpty()) {
+                List<BigDecimal> modals = pList.stream().map(MarketPrice::getAvgPrice).sorted().toList();
+                medianPriceQtl = computeMedian(trimOutliersIqr(modals));
+                trendDirection = computeTrendDirection(pList);
+                marketCount = pList.stream().map(MarketPrice::getMarketName).distinct().count();
             }
 
-            long totalEnquiries = demands.stream()
-                    .filter(d -> d.getCropName().equalsIgnoreCase(crop))
+            long activeSuppliers = supplyCounts.entrySet().stream()
+                    .filter(e -> matchesCropLoose(e.getKey(), crop))
+                    .mapToLong(Map.Entry::getValue)
+                    .sum();
+
+            long observedEnquiries = demands.stream()
+                    .filter(d -> !d.isEstimatedBaseline() && matchesCropLoose(d.getCropName(), crop))
                     .mapToLong(CropDemand::getEnquiryCount)
                     .sum();
 
+            int score = 35;
+            if (isSeasonalMatch) score += 28;
+            if (isSignatureMatch) score += 16;
+            if (marketCount >= 3) score += 8;
+            else if (marketCount >= 1) score += 4;
+            if ("Upward".equals(trendDirection)) score += 6;
+            if (activeSuppliers == 0 && (isSeasonalMatch || isSignatureMatch)) score += 5; // low local competition
+            if (observedEnquiries > 0) score += Math.min(8, (int) observedEnquiries * 2);
+
+            // Live Open-Meteo weather suitability adjustment
+            String weatherNote = "Neutral weather";
+            if (rain7d > 30 && (key.contains("onion") || key.contains("groundnut") || key.contains("cotton"))) {
+                score -= 8;
+                weatherNote = "Heavy rain caution";
+            } else if (rain7d >= 5 && rain7d <= 25 && (key.contains("paddy") || key.contains("ragi") || key.contains("maize"))) {
+                score += 4;
+                weatherNote = "Good moisture window";
+            } else if (avgMaxTemp > 35 && (key.contains("tomato") || key.contains("potato") || key.contains("carrot"))) {
+                score -= 6;
+                weatherNote = "Heat stress watch";
+            } else if (avgMaxTemp >= 20 && avgMaxTemp <= 32) {
+                score += 3;
+                weatherNote = "Favorable growing temps";
+            }
+
+            score = Math.max(25, Math.min(98, score));
+
+            String matchTag = (isSeasonalMatch && isSignatureMatch) ? "Top District + Season Match"
+                    : isSeasonalMatch ? "Seasonal Fit"
+                    : isSignatureMatch ? "District Specialty"
+                    : "Active APMC Demand";
+
+            BigDecimal medianPerKg = medianPriceQtl.compareTo(BigDecimal.ZERO) > 0
+                    ? medianPriceQtl.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+
             String rationale = String.format(
-                    "Observed enquiries: %d | Active listings: %d | Reference price trend: %s (%s). Suitable for evaluation in %s during %s.",
-                    totalEnquiries,
+                    "%s for %s (%s, %s). %s%s. %d active platform listing%s.",
+                    matchTag,
+                    dp.name(),
+                    dp.agroZone(),
+                    dp.soilType(),
+                    medianPerKg.compareTo(BigDecimal.ZERO) > 0
+                            ? "Live Karnataka median ₹" + medianPerKg + "/kg across " + marketCount + " APMC" + (marketCount == 1 ? "" : "s")
+                            : "No live APMC quote today — verify local mandi rate",
+                    ". Weather: " + weatherNote,
                     activeSuppliers,
-                    trendDirection,
-                    avgMandiPrice.compareTo(BigDecimal.ZERO) > 0 ? "₹" + avgMandiPrice + "/quintal" : "check local rate",
-                    targetState,
-                    targetSeason
+                    activeSuppliers == 1 ? "" : "s"
             );
 
             Map<String, Object> rec = new LinkedHashMap<>();
             rec.put("cropName", crop);
+            rec.put("suitabilityScore", score);
+            rec.put("matchTag", matchTag);
             rec.put("indicativeTrend", trendDirection);
             rec.put("activeSuppliers", activeSuppliers);
-            rec.put("observedEnquiries", totalEnquiries);
-            rec.put("referenceAvgPrice", avgMandiPrice);
+            rec.put("observedEnquiries", observedEnquiries);
+            rec.put("referenceAvgPrice", medianPriceQtl);
+            rec.put("referencePricePerKg", medianPerKg);
+            rec.put("marketCount", marketCount);
+            rec.put("weatherFit", weatherNote);
             rec.put("seasonContext", targetSeason);
             rec.put("rationale", rationale);
-            suggestions.add(rec);
+            scored.add(rec);
         }
 
-        return Map.of(
-                "indicativeOnly", true,
-                "disclaimer", "These suggestions are indicative informational insights only and do not guarantee profit. Farmers should evaluate local weather, soil health, irrigation/water availability, and cultivation input costs before sowing.",
-                "stateContext", targetState,
-                "seasonContext", targetSeason,
-                "recommendations", suggestions.stream().limit(6).toList()
+        scored.sort((a, b) -> Integer.compare(
+                ((Number) b.get("suitabilityScore")).intValue(),
+                ((Number) a.get("suitabilityScore")).intValue()
+        ));
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("indicativeOnly", true);
+        res.put("regionScope", defaultState);
+        res.put("district", dp.name());
+        res.put("agroZone", dp.agroZone());
+        res.put("soilType", dp.soilType());
+        res.put("signatureCrops", dp.signatureCrops());
+        res.put("availableDistricts", KarnatakaAgroProfile.allDistrictNames());
+        res.put("stateContext", targetState);
+        res.put("seasonContext", targetSeason);
+        res.put("disclaimer", "District-calibrated suggestions combining agro-climatic zone profiles, Open-Meteo 7-day weather, and Karnataka AGMARKNET prices. Verify soil health and water availability before sowing.");
+        res.put("recommendations", scored.stream().limit(8).toList());
+        return res;
+    }
+
+    public Map<String, Object> getInsightsOverview(String district) {
+        KarnatakaAgroProfile.DistrictProfile dp = KarnatakaAgroProfile.resolve(
+                (district != null && !district.isBlank()) ? district : defaultDistrict
         );
+        List<CropListing> listings = filterListingsByScope(listingRepository.findByStatusOrderByCreatedAtDesc("AVAILABLE"));
+        List<MarketPrice> validPrices = getFilteredValidMarketPrices();
+        Map<String, Object> weather = weatherAdvisoryService.getAgroWeather(defaultState, dp.name());
+
+        Map<String, List<MarketPrice>> priceByCrop = validPrices.stream()
+                .collect(Collectors.groupingBy(m -> m.getCropName().toLowerCase(Locale.ROOT)));
+
+        List<Map<String, Object>> farmVsMandi = new ArrayList<>();
+        for (CropListing c : listings) {
+            List<MarketPrice> matches = findMatchingPrices(priceByCrop, c.getCropName());
+            if (matches.isEmpty()) continue;
+            BigDecimal mandiMedianKg = computeMedian(
+                    trimOutliersIqr(matches.stream().map(MarketPrice::getAvgPrice).sorted().toList())
+            ).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            BigDecimal farmKg = toPricePerKg(c.getPricePerUnit(), c.getUnit());
+            if (mandiMedianKg.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            BigDecimal diffPct = farmKg.subtract(mandiMedianKg)
+                    .multiply(BigDecimal.valueOf(100))
+                    .divide(mandiMedianKg, 1, RoundingMode.HALF_UP);
+
+            String signal = diffPct.doubleValue() < -5 ? "Below Mandi (Buyer Value)"
+                    : diffPct.doubleValue() > 10 ? "Above Mandi (Premium/Direct)"
+                    : "Aligned with Mandi";
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("cropName", c.getCropName());
+            row.put("district", c.getFarmer().getDistrict());
+            row.put("farmPricePerKg", farmKg);
+            row.put("mandiMedianPerKg", mandiMedianKg);
+            row.put("spreadPct", diffPct);
+            row.put("signal", signal);
+            row.put("mandiMarketsCount", matches.stream().map(MarketPrice::getMarketName).distinct().count());
+            farmVsMandi.add(row);
+        }
+
+        boolean hasLiveMandi = validPrices.stream().anyMatch(m -> !m.isDemoData());
+        long distinctMarkets = validPrices.stream().map(MarketPrice::getMarketName).distinct().count();
+        long distinctCommodities = validPrices.stream().map(MarketPrice::getCropName).distinct().count();
+        long distinctDates = validPrices.stream().map(MarketPrice::getPriceDate).distinct().count();
+
+        Map<String, Object> dataQuality = new LinkedHashMap<>();
+        dataQuality.put("hasLiveMandi", hasLiveMandi);
+        dataQuality.put("validMandiRows", validPrices.size());
+        dataQuality.put("distinctMarkets", distinctMarkets);
+        dataQuality.put("distinctCommodities", distinctCommodities);
+        dataQuality.put("distinctDates", distinctDates);
+        dataQuality.put("weatherAvailable", Boolean.TRUE.equals(weather.get("available")));
+        dataQuality.put("confidenceLabel", hasLiveMandi && distinctMarkets >= 10 ? "High (Multi-APMC Live)"
+                : hasLiveMandi ? "Medium (Live Single-Day)" : "Baseline (Demo Data)");
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("regionScope", defaultState);
+        res.put("district", dp.name());
+        res.put("agroZone", dp.agroZone());
+        res.put("soilType", dp.soilType());
+        res.put("availableDistricts", KarnatakaAgroProfile.allDistrictNames());
+        res.put("dataQuality", dataQuality);
+        res.put("weather", weather);
+        res.put("farmVsMandi", farmVsMandi);
+        return res;
+    }
+
+    private List<MarketPrice> getFilteredValidMarketPrices() {
+        List<MarketPrice> all = marketPriceRepository.findAllByOrderByPriceDateAsc();
+        boolean hasLive = all.stream().anyMatch(m -> !m.isDemoData());
+        return all.stream()
+                .filter(m -> !hasLive || !m.isDemoData())
+                .filter(m -> !strictScope || matchesState(m.getState()))
+                .filter(m -> m.getAvgPrice() != null
+                        && m.getAvgPrice().compareTo(MIN_VALID_MODAL_PRICE) >= 0
+                        && m.getAvgPrice().compareTo(MAX_VALID_MODAL_PRICE) <= 0)
+                .toList();
+    }
+
+    private List<CropListing> filterListingsByScope(List<CropListing> list) {
+        if (!strictScope) return list;
+        return list.stream()
+                .filter(c -> matchesState(c.getFarmer().getState()))
+                .toList();
+    }
+
+    private boolean matchesState(String candidate) {
+        return candidate != null && candidate.trim().equalsIgnoreCase(defaultState);
+    }
+
+    private List<MarketPrice> findMatchingPrices(Map<String, List<MarketPrice>> priceByCrop, String cropName) {
+        String key = cropName.toLowerCase(Locale.ROOT);
+        if (priceByCrop.containsKey(key)) return priceByCrop.get(key);
+        List<MarketPrice> matched = new ArrayList<>();
+        for (Map.Entry<String, List<MarketPrice>> e : priceByCrop.entrySet()) {
+            if (matchesCropLoose(e.getKey(), cropName)) {
+                matched.addAll(e.getValue());
+            }
+        }
+        return matched;
+    }
+
+    private boolean matchesCropLoose(String a, String b) {
+        if (a == null || b == null) return false;
+        String x = a.toLowerCase(Locale.ROOT).replaceAll("[^a-z ]", " ").trim();
+        String y = b.toLowerCase(Locale.ROOT).replaceAll("[^a-z ]", " ").trim();
+        if (x.equals(y)) return true;
+        if (x.contains("red onion") && y.equals("onion")) return true;
+        if (y.contains("red onion") && x.equals("onion")) return true;
+        if ((x.contains("paddy") || x.contains("rice")) && (y.contains("paddy") || y.contains("rice"))) return true;
+        if (x.contains("ragi") && y.contains("ragi")) return true;
+        if (x.contains("chilli") && y.contains("chilli")) return true;
+        if (x.contains("beans") && y.contains("beans")) return true;
+        if (x.contains("mango") && y.contains("mango")) return true;
+        if (x.contains("banana") && y.contains("banana")) return true;
+        if (x.contains("coconut") && y.contains("coconut")) return true;
+        return x.length() >= 4 && y.length() >= 4 && (x.contains(y) || y.contains(x));
+    }
+
+    private List<BigDecimal> trimOutliersIqr(List<BigDecimal> sorted) {
+        if (sorted.size() < 4) return sorted;
+        BigDecimal q1 = sorted.get(sorted.size() / 4);
+        BigDecimal q3 = sorted.get((sorted.size() * 3) / 4);
+        BigDecimal iqr = q3.subtract(q1);
+        if (iqr.compareTo(BigDecimal.ZERO) <= 0) return sorted;
+        BigDecimal low = q1.subtract(iqr.multiply(BigDecimal.valueOf(1.5)));
+        BigDecimal high = q3.add(iqr.multiply(BigDecimal.valueOf(1.5)));
+        List<BigDecimal> filtered = sorted.stream()
+                .filter(v -> v.compareTo(low) >= 0 && v.compareTo(high) <= 0)
+                .toList();
+        return filtered.isEmpty() ? sorted : filtered;
+    }
+
+    private BigDecimal computeMedian(List<BigDecimal> sorted) {
+        if (sorted.isEmpty()) return BigDecimal.ZERO;
+        int n = sorted.size();
+        if (n % 2 == 1) return sorted.get(n / 2).setScale(2, RoundingMode.HALF_UP);
+        return sorted.get(n / 2 - 1).add(sorted.get(n / 2))
+                .divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
+    }
+
+    private String computeTrendDirection(List<MarketPrice> rows) {
+        long distinctDates = rows.stream().map(MarketPrice::getPriceDate).distinct().count();
+        if (distinctDates < 2) return "Insufficient History";
+        List<MarketPrice> sorted = rows.stream()
+                .sorted(Comparator.comparing(MarketPrice::getPriceDate))
+                .toList();
+        BigDecimal first = sorted.get(0).getAvgPrice();
+        BigDecimal last = sorted.get(sorted.size() - 1).getAvgPrice();
+        if (first.compareTo(BigDecimal.ZERO) <= 0) return "Stable";
+        double pct = last.subtract(first).doubleValue() * 100.0 / first.doubleValue();
+        if (pct >= 3.0) return "Upward";
+        if (pct <= -3.0) return "Softening";
+        return "Stable";
+    }
+
+    private BigDecimal toKg(BigDecimal qty, String unit) {
+        if (qty == null) return BigDecimal.ZERO;
+        String u = unit == null ? "kg" : unit.trim().toLowerCase(Locale.ROOT);
+        if (u.contains("quintal") || u.equals("qtl")) return qty.multiply(BigDecimal.valueOf(100));
+        if (u.contains("ton")) return qty.multiply(BigDecimal.valueOf(1000));
+        return qty;
+    }
+
+    private BigDecimal toPricePerKg(BigDecimal price, String unit) {
+        if (price == null) return BigDecimal.ZERO;
+        String u = unit == null ? "kg" : unit.trim().toLowerCase(Locale.ROOT);
+        if (u.contains("quintal") || u.equals("qtl")) return price.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        if (u.contains("ton")) return price.divide(BigDecimal.valueOf(1000), 2, RoundingMode.HALF_UP);
+        return price.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal computeAvgFarmPricePerKg(List<CropListing> list) {
+        if (list.isEmpty()) return BigDecimal.ZERO;
+        BigDecimal sum = list.stream()
+                .map(c -> toPricePerKg(c.getPricePerUnit(), c.getUnit()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return sum.divide(BigDecimal.valueOf(list.size()), 2, RoundingMode.HALF_UP);
+    }
+
+    private double toDouble(Object v, double fallback) {
+        if (v instanceof Number n) return n.doubleValue();
+        return fallback;
     }
 
     private String detectCurrentSeason() {
@@ -303,5 +625,41 @@ public class AnalyticsService {
         if (month >= 6 && month <= 10) return "Kharif";
         if (month >= 11 || month <= 3) return "Rabi";
         return "Zaid (Summer)";
+    }
+
+    /**
+     * Returns the current maximum allowed price for a crop converted to the requested unit,
+     * or null if no market reference price exists for that crop.
+     */
+    public BigDecimal getMaxAllowedPriceForCrop(String cropName, String unit) {
+        if (cropName == null || cropName.isBlank()) return null;
+        String needle = cropName.trim().toLowerCase(Locale.ROOT);
+        List<MarketPrice> valid = getFilteredValidMarketPrices();
+
+        List<MarketPrice> matched = valid.stream()
+                .filter(m -> m.getCropName() != null && m.getCropName().trim().toLowerCase(Locale.ROOT).equals(needle))
+                .toList();
+        if (matched.isEmpty()) {
+            matched = valid.stream()
+                    .filter(m -> m.getCropName() != null)
+                    .filter(m -> {
+                        String mc = m.getCropName().trim().toLowerCase(Locale.ROOT);
+                        return mc.contains(needle) || needle.contains(mc);
+                    })
+                    .toList();
+        }
+        if (matched.isEmpty()) return null;
+
+        BigDecimal maxQuintal = matched.stream()
+                .map(MarketPrice::getMaxPrice)
+                .filter(Objects::nonNull)
+                .max(BigDecimal::compareTo)
+                .orElse(null);
+        if (maxQuintal == null || maxQuintal.compareTo(BigDecimal.ZERO) <= 0) return null;
+
+        String u = unit == null ? "kg" : unit.trim().toLowerCase(Locale.ROOT);
+        if (u.contains("quintal") || u.equals("qtl")) return maxQuintal.setScale(2, RoundingMode.HALF_UP);
+        if (u.contains("ton")) return maxQuintal.multiply(BigDecimal.TEN).setScale(2, RoundingMode.HALF_UP);
+        return maxQuintal.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
     }
 }

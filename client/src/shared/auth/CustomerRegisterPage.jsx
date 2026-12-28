@@ -20,6 +20,7 @@ export default function CustomerRegisterPage({ showToast }) {
   });
   const [submitting, setSubmitting] = useState(false);
 
+  // Voice-assisted field population (never auto-submits)
   useEffect(() => {
     const handler = (e) => {
       const { field, value } = e.detail || {};
@@ -32,8 +33,15 @@ export default function CustomerRegisterPage({ showToast }) {
         district: 'district',
         address: 'address',
       };
-      if (map[field]) {
-        setForm((prev) => ({ ...prev, [map[field]]: value }));
+      const targetKey = map[field];
+      if (targetKey) {
+        setForm((prev) => ({
+          ...prev,
+          [targetKey]:
+            targetKey === 'mobileNumber'
+              ? String(value).replace(/\D/g, '').slice(0, 10)
+              : value,
+        }));
       }
     };
     window.addEventListener('kb-voice-fill', handler);
@@ -42,6 +50,10 @@ export default function CustomerRegisterPage({ showToast }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!/^\d{10}$/.test(form.mobileNumber)) {
+      showToast('Enter a valid 10-digit mobile number.', 'error');
+      return;
+    }
     if (form.password !== form.confirmPassword) {
       showToast('Password and confirm password do not match.', 'error');
       return;
@@ -85,7 +97,7 @@ export default function CustomerRegisterPage({ showToast }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mobile Number *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mobile Number (10 digits) *</label>
               <input
                 type="tel"
                 required

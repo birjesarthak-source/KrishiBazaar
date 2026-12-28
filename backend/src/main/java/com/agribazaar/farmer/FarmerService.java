@@ -1,5 +1,6 @@
 package com.agribazaar.farmer;
 
+import com.agribazaar.analytics.AnalyticsService;
 import com.agribazaar.common.*;
 import com.agribazaar.crop.*;
 import com.agribazaar.crop.dto.CropDtos;
@@ -27,6 +28,7 @@ public class FarmerService {
     private final OrderRepository orderRepository;
     private final FileStorageService fileStorageService;
     private final DocumentValidationService documentValidationService;
+    private final AnalyticsService analyticsService;
 
     public FarmerService(
             FarmerRepository farmerRepository,
@@ -37,7 +39,8 @@ public class FarmerService {
             EnquiryRepository enquiryRepository,
             OrderRepository orderRepository,
             FileStorageService fileStorageService,
-            DocumentValidationService documentValidationService
+            DocumentValidationService documentValidationService,
+            AnalyticsService analyticsService
     ) {
         this.farmerRepository = farmerRepository;
         this.documentRepository = documentRepository;
@@ -48,6 +51,7 @@ public class FarmerService {
         this.orderRepository = orderRepository;
         this.fileStorageService = fileStorageService;
         this.documentValidationService = documentValidationService;
+        this.analyticsService = analyticsService;
     }
 
     public Farmer requireFarmerByUserId(Long userId) {
@@ -341,10 +345,19 @@ public class FarmerService {
     }
 
     private void applyListingFields(CropListing listing, FarmerDtos.CropListingRequest req, Farmer farmer) {
-        listing.setCropName(req.getCropName().trim());
+        String cleanCropName = req.getCropName().trim();
+        String unit = req.getUnit() != null ? req.getUnit().trim().toLowerCase() : "kg";
+        BigDecimal maxAllowed = analyticsService.getMaxAllowedPriceForCrop(cleanCropName, unit);
+        if (maxAllowed != null && req.getPricePerUnit() != null && req.getPricePerUnit().compareTo(maxAllowed) > 0) {
+            throw new BadRequestException(
+                    "Price per " + unit + " cannot exceed the current maximum market price of ₹" + maxAllowed + " for " + cleanCropName + "."
+            );
+        }
+
+        listing.setCropName(cleanCropName);
         listing.setVariety(req.getVariety() != null ? req.getVariety().trim() : null);
         listing.setQuantityAvailable(req.getQuantityAvailable());
-        listing.setUnit(req.getUnit() != null ? req.getUnit().trim().toLowerCase() : "kg");
+        listing.setUnit(unit);
         listing.setPricePerUnit(req.getPricePerUnit());
         listing.setHarvestDate(req.getHarvestDate());
         listing.setExpectedAvailabilityDate(req.getExpectedAvailabilityDate());

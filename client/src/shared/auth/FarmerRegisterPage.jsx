@@ -46,7 +46,13 @@ export default function FarmerRegisterPage({ showToast }) {
       };
       const targetKey = map[field];
       if (targetKey) {
-        setForm((prev) => ({ ...prev, [targetKey]: value }));
+        setForm((prev) => ({
+          ...prev,
+          [targetKey]:
+            targetKey === 'mobileNumber'
+              ? String(value).replace(/\D/g, '').slice(0, 10)
+              : value,
+        }));
       }
     };
     window.addEventListener('kb-voice-fill', handler);
@@ -69,6 +75,10 @@ export default function FarmerRegisterPage({ showToast }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!/^\d{10}$/.test(form.mobileNumber)) {
+      showToast('Enter a valid 10-digit mobile number.', 'error');
+      return;
+    }
     if (form.password !== form.confirmPassword) {
       showToast('Password and confirm password do not match.', 'error');
       return;

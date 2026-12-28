@@ -8,6 +8,13 @@ backend/uploads/
 # Frontend build & dependencies
 client/node_modules/
 client/dist/
+client/.env
+client/.env.local
+
+# Optional Voice AI service
+voice-ai-service/.venv/
+voice-ai-service/models/
+voice-ai-service/**/__pycache__/
 
 # Python legacy backup
 server/__pycache__/

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Lock, ArrowRight, KeyRound, Sprout, ShoppingBag } from 'lucide-react';
+import { ArrowRight, KeyRound, Sprout, ShoppingBag, ShieldCheck } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
+import { KrishiMark } from '../components/KrishiLogo';
 
 export default function LoginPage({ showToast }) {
   const [searchParams] = useSearchParams();
@@ -27,7 +28,9 @@ export default function LoginPage({ showToast }) {
       const res = await authService.login(identifier.trim(), password);
       saveSession(res.data);
       showToast(`Welcome back, ${res.data.user.fullName}!`, 'success');
-      if (res.data.user.role === 'FARMER') {
+      if (res.data.user.role === 'ADMIN') {
+        navigate('/admin/dashboard');
+      } else if (res.data.user.role === 'FARMER') {
         navigate('/farmer/dashboard');
       } else {
         navigate('/customer/dashboard');
@@ -60,8 +63,11 @@ export default function LoginPage({ showToast }) {
   };
 
   const fillDemoAccount = (role) => {
-    if (role === 'FARMER') {
-      setIdentifier('9876543210');
+    if (role === 'ADMIN') {
+      setIdentifier('9000000000');
+      setPassword('admin123');
+    } else if (role === 'FARMER') {
+      setIdentifier('9845012345');
       setPassword('farmer123');
     } else {
       setIdentifier('9123456780');
@@ -70,45 +76,51 @@ export default function LoginPage({ showToast }) {
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-12">
-      <div className="bg-white rounded-3xl border border-slate-200 p-7 sm:p-8 shadow-xl space-y-6">
-        <div className="text-center">
-          <div className="w-14 h-14 bg-agri-100 text-agri-700 rounded-2xl flex items-center justify-center mx-auto mb-3">
-            {forgotMode ? <KeyRound className="w-7 h-7" /> : <Lock className="w-7 h-7" />}
+    <div className="max-w-md mx-auto px-4 py-14">
+      <div className="bg-white rounded-3xl border border-line p-7 sm:p-9 shadow-editorial space-y-6">
+        <div className="text-center space-y-2">
+          <div className="flex justify-center">
+            {forgotMode ? (
+              <div className="w-12 h-12 bg-terracotta-50 border border-terracotta-100 text-terracotta-600 rounded-2xl flex items-center justify-center">
+                <KeyRound className="w-6 h-6" />
+              </div>
+            ) : (
+              <KrishiMark className="w-12 h-12" />
+            )}
           </div>
-          <h2 className="text-2xl font-black text-slate-900">
-            {forgotMode ? 'Reset Password' : 'KrishiBazaar Login'}
+          <h2 className="font-display text-3xl font-semibold text-charcoal pt-1">
+            {forgotMode ? 'Reset Password' : 'Welcome back'}
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-sage-600">
             {forgotMode
               ? 'Enter your registered mobile number to set a new password'
-              : `Sign in with mobile number or email (${initialRoleHint === 'CUSTOMER' ? 'Customer' : 'Farmer'} & Buyer access)`}
+              : `Sign in to KrishiBazaar (${initialRoleHint === 'CUSTOMER' ? 'Buyer' : 'Farmer & Buyer'} access)`}
           </p>
         </div>
 
         {!forgotMode ? (
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
                 Mobile Number or Email
               </label>
               <input
                 type="text"
                 required
-                placeholder="9876543210 or name@example.com"
+                placeholder="9845012345 or name@example.com"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-500"
+                className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-slate-700 uppercase">Password</label>
+                <label className="text-[10px] font-bold text-sage-600 uppercase tracking-wider">Password</label>
                 <button
                   type="button"
                   onClick={() => setForgotMode(true)}
-                  className="text-xs font-bold text-agri-700 hover:underline"
+                  className="text-xs font-semibold text-terracotta-600 hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -119,103 +131,98 @@ export default function LoginPage({ showToast }) {
                 placeholder="Enter password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-500"
+                className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-agri-600 hover:bg-agri-700 disabled:bg-slate-300 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-agri-600/20 text-sm flex items-center justify-center gap-2"
+              className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-sm text-sm flex items-center justify-center gap-2 transition-colors"
             >
-              {loading ? 'Signing In...' : 'Login'} <ArrowRight className="w-4 h-4" />
+              {loading ? 'Signing In...' : 'Sign in'} <ArrowRight className="w-4 h-4" />
             </button>
 
-            <div className="pt-2 border-t border-slate-100 space-y-2">
-              <div className="text-[11px] font-bold text-slate-400 uppercase text-center">
-                Demo Seeded Accounts
+            <div className="pt-3 border-t border-line space-y-2.5">
+              <div className="text-[10px] font-bold text-sage-400 uppercase tracking-[0.14em] text-center">
+                Try Demo Accounts
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => fillDemoAccount('FARMER')}
-                  className="bg-agri-50 hover:bg-agri-100 text-agri-800 border border-agri-200 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1"
+                  className="bg-agri-50 hover:bg-agri-100 text-agri-900 border border-agri-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
                 >
-                  <Sprout className="w-3.5 h-3.5" /> Demo Farmer
+                  <Sprout className="w-3.5 h-3.5 text-agri-700" /> Farmer
                 </button>
                 <button
                   type="button"
                   onClick={() => fillDemoAccount('CUSTOMER')}
-                  className="bg-earth-50 hover:bg-earth-100 text-earth-700 border border-earth-200 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1"
+                  className="bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-700 border border-terracotta-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5" /> Demo Customer
+                  <ShoppingBag className="w-3.5 h-3.5 text-terracotta-500" /> Buyer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fillDemoAccount('ADMIN')}
+                  className="bg-earth-50 hover:bg-earth-100 text-earth-700 border border-earth-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-earth-600" /> Admin
                 </button>
               </div>
             </div>
           </form>
         ) : (
           <form onSubmit={handleForgotPassword} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Registered Mobile Number
-              </label>
-              <input
-                type="tel"
-                required
-                maxLength={10}
-                placeholder="9876543210"
-                value={resetMobile}
-                onChange={(e) => setResetMobile(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">New Password</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Confirm Password</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-500"
-              />
-            </div>
+            <input
+              type="text"
+              required
+              placeholder="Registered mobile number"
+              value={resetMobile}
+              onChange={(e) => setResetMobile(e.target.value)}
+              className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
+            />
+            <input
+              type="password"
+              required
+              placeholder="New password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
+            />
+            <input
+              type="password"
+              required
+              placeholder="Confirm new password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
+            />
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-agri-600 hover:bg-agri-700 text-white font-bold py-3.5 rounded-xl text-sm"
+              className="w-full bg-agri-900 hover:bg-agri-800 text-ivory font-semibold py-3.5 rounded-full text-sm transition-colors"
             >
               {loading ? 'Updating...' : 'Reset Password'}
             </button>
             <button
               type="button"
               onClick={() => setForgotMode(false)}
-              className="w-full text-xs font-bold text-slate-500 hover:text-slate-800"
+              className="w-full text-xs font-semibold text-sage-600 hover:text-charcoal"
             >
-              Back to Login
+              Back to Sign in
             </button>
           </form>
         )}
 
-        <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-100">
+        <div className="text-center text-xs text-sage-500 pt-3 border-t border-line">
           New to KrishiBazaar?{' '}
-          <Link to="/register/farmer" className="font-bold text-agri-700 hover:underline">
+          <Link to="/register/farmer" className="font-semibold text-agri-800 hover:underline">
             Register as Farmer
           </Link>{' '}
           or{' '}
-          <Link to="/register/customer" className="font-bold text-agri-700 hover:underline">
-            Register as Customer
+          <Link to="/register/customer" className="font-semibold text-terracotta-600 hover:underline">
+            Register as Buyer
           </Link>
         </div>
       </div>

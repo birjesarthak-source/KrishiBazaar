@@ -64,6 +64,24 @@ public class CropListing {
     @Column(nullable = false, length = 20)
     private String status = "AVAILABLE";
 
+    @Column(name = "quality_grade", length = 30)
+    private String qualityGrade = "Grade A";
+
+    @Column(name = "packaging_type", length = 40)
+    private String packagingType = "Crate";
+
+    @Column(name = "min_order_qty", precision = 12, scale = 2)
+    private BigDecimal minOrderQty = BigDecimal.ONE;
+
+    @Column(name = "shelf_life_days")
+    private Integer shelfLifeDays;
+
+    @Column(name = "moisture_percent", precision = 5, scale = 2)
+    private BigDecimal moisturePercent;
+
+    @Column(name = "is_demo_listing")
+    private Boolean demoListing = false;
+
     @OneToMany(mappedBy = "cropListing", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<CropMedia> media = new ArrayList<>();
 
@@ -128,6 +146,24 @@ public class CropListing {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getQualityGrade() { return qualityGrade; }
+    public void setQualityGrade(String qualityGrade) { this.qualityGrade = qualityGrade; }
+
+    public String getPackagingType() { return packagingType; }
+    public void setPackagingType(String packagingType) { this.packagingType = packagingType; }
+
+    public BigDecimal getMinOrderQty() { return minOrderQty; }
+    public void setMinOrderQty(BigDecimal minOrderQty) { this.minOrderQty = minOrderQty; }
+
+    public Integer getShelfLifeDays() { return shelfLifeDays; }
+    public void setShelfLifeDays(Integer shelfLifeDays) { this.shelfLifeDays = shelfLifeDays; }
+
+    public BigDecimal getMoisturePercent() { return moisturePercent; }
+    public void setMoisturePercent(BigDecimal moisturePercent) { this.moisturePercent = moisturePercent; }
+
+    public boolean isDemoListing() { return Boolean.TRUE.equals(demoListing); }
+    public void setDemoListing(Boolean demoListing) { this.demoListing = demoListing; }
 
     public List<CropMedia> getMedia() { return media; }
     public void setMedia(List<CropMedia> media) { this.media = media; }

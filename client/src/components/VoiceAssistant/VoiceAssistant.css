@@ -1,0 +1,63 @@
+/* KrishiBazaar Multilingual Voice Assistant — editorial forest/ivory styling */
+
+@keyframes kb-mic-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(196, 93, 62, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 14px rgba(196, 93, 62, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(196, 93, 62, 0);
+  }
+}
+
+@keyframes kb-bar-wave {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.kb-voice-listening {
+  animation: kb-mic-pulse 1.5s ease-out infinite;
+}
+
+.kb-voice-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 14px;
+}
+
+.kb-voice-wave span {
+  display: block;
+  width: 2.5px;
+  height: 100%;
+  border-radius: 999px;
+  background-color: currentColor;
+  animation: kb-bar-wave 0.9s ease-in-out infinite;
+}
+
+.kb-voice-wave span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.kb-voice-wave span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.kb-voice-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.kb-voice-scroll::-webkit-scrollbar-thumb {
+  background: rgba(20, 54, 40, 0.2);
+  border-radius: 999px;
+}
+
+.kb-voice-unicode {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Sans Kannada', sans-serif;
+}

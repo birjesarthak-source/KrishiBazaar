@@ -805,6 +805,40 @@ def get_market_prices(db: Session = Depends(get_db)):
     }
 
 
+@app.get("/api/voice/price-lookup")
+def voice_price_lookup(crop: str, db: Session = Depends(get_db)):
+    crop = crop.strip()
+    if not crop:
+        raise HTTPException(status_code=400, detail="Crop name is required.")
+
+    listings = (
+        db.query(Product)
+        .filter(Product.title.ilike(f"%{crop}%"))
+        .order_by(Product.created_at.desc())
+        .all()
+    )
+    farmer_prices = [float(product.price) for product in listings]
+    farmer_unit = listings[0].unit if listings else None
+
+    reference = (
+        db.query(LiveMarketPrice)
+        .filter(LiveMarketPrice.crop.ilike(f"%{crop}%"))
+        .order_by(LiveMarketPrice.updated_at.desc())
+        .first()
+    )
+
+    return {
+        "farmerListingsCount": len(listings),
+        "farmerAveragePrice": (
+            round(sum(farmer_prices) / len(farmer_prices), 2) if farmer_prices else None
+        ),
+        "farmerUnit": farmer_unit,
+        "referenceMandiPrice": float(reference.current_price) if reference else None,
+        "referenceMandiUnit": reference.unit if reference else None,
+        "referenceMarket": reference.mandi if reference else None,
+    }
+
+
 class PredictRequest(BaseModel):
     crop: str = "Wheat (Lokwan)"
     months: int = Field(default=4, ge=1, le=6)

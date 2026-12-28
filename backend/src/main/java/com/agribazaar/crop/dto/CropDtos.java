@@ -40,6 +40,12 @@ public class CropDtos {
             boolean exactLocationShared,
             Double distanceKm,
             String status,
+            String qualityGrade,
+            String packagingType,
+            BigDecimal minOrderQty,
+            Integer shelfLifeDays,
+            BigDecimal moisturePercent,
+            boolean demoListing,
             List<MediaDto> media,
             Instant createdAt
     ) {}

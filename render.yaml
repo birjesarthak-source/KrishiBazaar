@@ -22,6 +22,18 @@ services:
         sync: false
 
   - type: web
+    name: krishibazaar-voice-ai
+    runtime: python
+    rootDir: voice-ai-service
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: VOICE_AI_CORS_ORIGINS
+        value: "*"
+
+  - type: web
     name: krishibazaar-client
     runtime: static
     rootDir: client
@@ -34,3 +46,5 @@ services:
     envVars:
       - key: VITE_API_URL
         sync: false # Set to your Render backend URL, e.g. https://krishibazaar-backend.onrender.com
+      - key: VITE_VOICE_AI_URL
+        value: https://krishibazaar-voice-ai.onrender.com

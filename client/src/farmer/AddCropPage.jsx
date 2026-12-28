@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Sprout, MapPin, Upload, ArrowLeft } from 'lucide-react';
+import { Sprout, MapPin, Upload, ArrowLeft, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { farmerService } from '../shared/services/farmerService';
 import { cropService } from '../shared/services/cropService';
+import { analyticsService } from '../shared/services/analyticsService';
 import { useGeolocation } from '../shared/hooks/useGeolocation';
 
 export default function AddCropPage({ showToast }) {
@@ -33,10 +34,15 @@ export default function AddCropPage({ showToast }) {
   const [imageFiles, setImageFiles] = useState([]);
   const [videoFile, setVideoFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [priceSummaries, setPriceSummaries] = useState([]);
 
   useEffect(() => {
     cropService.getCategories().then((res) => {
       if (res.data?.length) setCategories(res.data.map((c) => c.name));
+    }).catch(() => {});
+
+    analyticsService.getPrices().then((res) => {
+      setPriceSummaries(res.data?.cropSummaries || []);
     }).catch(() => {});
 
     if (isEdit) {
@@ -80,8 +86,47 @@ export default function AddCropPage({ showToast }) {
     }
   };
 
+  const priceBounds = useMemo(() => {
+    const crop = (form.cropName || '').trim().toLowerCase();
+    if (!crop || !priceSummaries.length) return null;
+
+    const match =
+      priceSummaries.find((s) => (s.cropName || '').toLowerCase() === crop) ||
+      priceSummaries.find((s) => {
+        const sc = (s.cropName || '').toLowerCase();
+        return sc.includes(crop) || crop.includes(sc);
+      });
+    if (!match) return null;
+
+    const unit = (form.unit || 'kg').toLowerCase();
+    const factor = unit === 'kg' ? 0.01 : unit === 'tonne' ? 10 : 1;
+    const min = Math.round(Number(match.minPrice || 0) * factor * 100) / 100;
+    const max = Math.round(Number(match.maxPrice || 0) * factor * 100) / 100;
+    if (min <= 0 && max <= 0) return null;
+
+    return {
+      cropName: match.cropName,
+      min,
+      max,
+      unit,
+    };
+  }, [form.cropName, form.unit, priceSummaries]);
+
+  const numericPrice = Number(form.pricePerUnit);
+  const isBelowMin =
+    Boolean(priceBounds && form.pricePerUnit !== '' && !Number.isNaN(numericPrice) && numericPrice > 0 && numericPrice < priceBounds.min);
+  const isAboveMax =
+    Boolean(priceBounds && form.pricePerUnit !== '' && !Number.isNaN(numericPrice) && numericPrice > priceBounds.max);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isAboveMax) {
+      showToast(
+        `Price cannot exceed the current maximum market price of ₹${priceBounds.max}/${priceBounds.unit} for ${priceBounds.cropName}.`,
+        'error'
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       if (isEdit) {
@@ -141,25 +186,26 @@ export default function AddCropPage({ showToast }) {
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="text-xs font-bold text-slate-600 hover:text-agri-700 flex items-center gap-1"
+        className="text-xs font-semibold text-sage-600 hover:text-agri-900 inline-flex items-center gap-1.5 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" /> Back
       </button>
 
-      <div className="bg-white rounded-3xl border border-slate-200 p-7 shadow-xl space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-agri-100 text-agri-700 flex items-center justify-center">
+      <div className="bg-white rounded-3xl border border-line overflow-hidden shadow-editorial">
+        <div className="relative bg-gradient-to-br from-agri-950 via-agri-900 to-agri-700 text-ivory px-7 py-6 flex items-center gap-3.5">
+          <div className="bg-grid-pattern absolute inset-0 opacity-30 pointer-events-none" />
+          <div className="relative w-11 h-11 rounded-2xl bg-white/15 border border-white/20 text-gold-300 flex items-center justify-center shrink-0">
             <Sprout className="w-6 h-6" />
           </div>
-          <div>
-            <h1 className="text-2xl font-black text-slate-900">
-              {isEdit ? 'Edit Crop Listing' : 'Add New Crop Listing'}
+          <div className="relative">
+            <h1 className="font-display text-2xl font-semibold text-ivory">
+              {isEdit ? 'Edit Crop Listing' : 'Publish New Harvest'}
             </h1>
-            <p className="text-xs text-slate-500">Provide harvest, pricing, media, and pickup details</p>
+            <p className="text-xs text-sage-200">Provide harvest, pricing, media, and pickup details</p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="p-7 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Crop Name *</label>
@@ -196,7 +242,7 @@ export default function AddCropPage({ showToast }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Quantity *</label>
               <input
@@ -230,21 +276,38 @@ export default function AddCropPage({ showToast }) {
                 step="any"
                 value={form.pricePerUnit}
                 onChange={(e) => setForm({ ...form, pricePerUnit: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+                className={`w-full bg-slate-50 border rounded-xl px-3 py-2.5 text-sm ${
+                  isAboveMax ? 'border-red-400 bg-red-50' : isBelowMin ? 'border-amber-400 bg-amber-50' : 'border-slate-200'
+                }`}
               />
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Cultivation</label>
-              <select
-                value={form.cultivationType}
-                onChange={(e) => setForm({ ...form, cultivationType: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
-              >
-                <option value="CONVENTIONAL">Conventional</option>
-                <option value="ORGANIC">Organic</option>
-              </select>
-            </div>
           </div>
+
+          {priceBounds && (
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-agri-900 bg-agri-50 border border-agri-200 rounded-xl px-3.5 py-2.5">
+                Current Market Range for <span className="font-bold">{priceBounds.cropName}</span>: Min{' '}
+                <span className="font-bold">₹{priceBounds.min}/{priceBounds.unit}</span> · Max{' '}
+                <span className="font-bold">₹{priceBounds.max}/{priceBounds.unit}</span>
+              </div>
+              {isBelowMin && (
+                <div className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Warning: Your price (₹{numericPrice}/{priceBounds.unit}) is below the current minimum market price (₹{priceBounds.min}/{priceBounds.unit}). You can still keep this price if you wish.
+                  </span>
+                </div>
+              )}
+              {isAboveMax && (
+                <div className="flex items-start gap-2 text-xs text-red-800 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
+                  <ShieldAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <span>
+                    Price cannot exceed the current maximum market price of ₹{priceBounds.max}/{priceBounds.unit} for {priceBounds.cropName}.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -303,12 +366,12 @@ export default function AddCropPage({ showToast }) {
           </div>
 
           {/* Media Section */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-            <div className="text-xs font-extrabold text-slate-800">Crop Photographs & Video</div>
+          <div className="bg-cream border border-line rounded-2xl p-4 space-y-3">
+            <div className="text-xs font-bold text-agri-900">Crop Photographs &amp; Video</div>
             {!isEdit && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="cursor-pointer bg-white border border-dashed border-slate-300 rounded-xl p-3 text-xs font-semibold text-slate-700 flex items-center gap-2">
-                  <Upload className="w-4 h-4 text-agri-600" />
+                <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
+                  <Upload className="w-4 h-4 text-agri-700" />
                   <span>{imageFiles.length ? `${imageFiles.length} image(s) selected` : 'Upload Crop Photos (multiple)'}</span>
                   <input
                     type="file"
@@ -318,8 +381,8 @@ export default function AddCropPage({ showToast }) {
                     className="hidden"
                   />
                 </label>
-                <label className="cursor-pointer bg-white border border-dashed border-slate-300 rounded-xl p-3 text-xs font-semibold text-slate-700 flex items-center gap-2">
-                  <Upload className="w-4 h-4 text-agri-600" />
+                <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
+                  <Upload className="w-4 h-4 text-agri-700" />
                   <span>{videoFile ? videoFile.name : 'Upload Crop Video (MP4/WEBM)'}</span>
                   <input
                     type="file"
@@ -336,29 +399,29 @@ export default function AddCropPage({ showToast }) {
                 placeholder="Or paste Image URL (https://...)"
                 value={form.imageUrlText}
                 onChange={(e) => setForm({ ...form, imageUrlText: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
               />
               <input
                 type="text"
                 placeholder="Or paste Video URL (optional)"
                 value={form.videoUrl}
                 onChange={(e) => setForm({ ...form, videoUrl: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
               />
             </div>
           </div>
 
           {/* Farm GPS */}
-          <div className="bg-agri-50/70 border border-agri-200 rounded-2xl p-4 space-y-2.5">
+          <div className="bg-agri-50 border border-agri-200 rounded-2xl p-4 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-agri-900">Crop Location Coordinates (Optional)</span>
+              <span className="text-xs font-bold text-agri-900">Crop Location Coordinates (Optional)</span>
               <button
                 type="button"
                 onClick={handleGps}
                 disabled={locating}
-                className="bg-agri-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1"
+                className="bg-agri-900 hover:bg-agri-800 text-ivory text-xs font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1 transition-colors"
               >
-                <MapPin className="w-3.5 h-3.5" /> {locating ? 'Locating...' : 'Detect GPS'}
+                <MapPin className="w-3.5 h-3.5 text-gold-300" /> {locating ? 'Locating...' : 'Detect GPS'}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -368,7 +431,7 @@ export default function AddCropPage({ showToast }) {
                 placeholder="Latitude"
                 value={form.latitude}
                 onChange={(e) => setForm({ ...form, latitude: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
               />
               <input
                 type="number"
@@ -376,15 +439,15 @@ export default function AddCropPage({ showToast }) {
                 placeholder="Longitude"
                 value={form.longitude}
                 onChange={(e) => setForm({ ...form, longitude: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
               />
             </div>
           </div>
 
           <button
             type="submit"
-            disabled={submitting}
-            className="w-full bg-agri-600 hover:bg-agri-700 disabled:bg-slate-300 text-white font-bold py-3.5 rounded-xl shadow-lg text-sm"
+            disabled={submitting || isAboveMax}
+            className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-editorial text-sm transition-colors"
           >
             {submitting ? 'Saving...' : isEdit ? 'Update Crop Listing' : 'Publish Crop Listing'}
           </button>

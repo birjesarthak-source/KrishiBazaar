@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './shared/hooks/useAuth';
 import Navbar from './shared/components/Navbar';
@@ -8,16 +8,18 @@ import ProtectedRoute from './shared/components/ProtectedRoute';
 import VoiceAssistant from './shared/voice/VoiceAssistant';
 
 import HomePage from './shared/pages/HomePage';
-import LoginPage from './shared/auth/LoginPage';
-import FarmerRegisterPage from './shared/auth/FarmerRegisterPage';
-import CustomerRegisterPage from './shared/auth/CustomerRegisterPage';
 import MarketplacePage from './customer/MarketplacePage';
-import CropDetailsPage from './customer/CropDetailsPage';
-import CustomerDashboardPage from './customer/CustomerDashboardPage';
-import FarmerDashboardPage from './farmer/FarmerDashboardPage';
-import AddCropPage from './farmer/AddCropPage';
-import ManageCropsPage from './farmer/ManageCropsPage';
-import AnalyticsDashboardPage from './analytics/AnalyticsDashboardPage';
+
+const LoginPage = lazy(() => import('./shared/auth/LoginPage'));
+const FarmerRegisterPage = lazy(() => import('./shared/auth/FarmerRegisterPage'));
+const CustomerRegisterPage = lazy(() => import('./shared/auth/CustomerRegisterPage'));
+const CropDetailsPage = lazy(() => import('./customer/CropDetailsPage'));
+const CustomerDashboardPage = lazy(() => import('./customer/CustomerDashboardPage'));
+const FarmerDashboardPage = lazy(() => import('./farmer/FarmerDashboardPage'));
+const AddCropPage = lazy(() => import('./farmer/AddCropPage'));
+const ManageCropsPage = lazy(() => import('./farmer/ManageCropsPage'));
+const AnalyticsDashboardPage = lazy(() => import('./analytics/AnalyticsDashboardPage'));
+const AdminDashboardPage = lazy(() => import('./admin/AdminDashboardPage'));
 
 export default function App() {
   const [toasts, setToasts] = useState([]);
@@ -38,14 +40,21 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen bg-cream flex flex-col font-sans text-slate-900">
+        <div className="min-h-screen bg-cream flex flex-col font-sans text-charcoal">
           <Navbar
             voiceOpen={voiceOpen}
             onToggleVoice={() => setVoiceOpen((prev) => !prev)}
           />
 
           <main className="flex-grow">
-            <Routes>
+            <Suspense
+              fallback={
+                <div className="max-w-7xl mx-auto px-4 py-16 text-center text-sm text-sage-600">
+                  Loading...
+                </div>
+              }
+            >
+              <Routes>
               <Route
                 path="/"
                 element={<HomePage onOpenVoice={() => setVoiceOpen(true)} />}
@@ -114,14 +123,26 @@ export default function App() {
                 }
               />
 
+              {/* Admin Protected Route */}
+              <Route
+                path="/admin/dashboard"
+                element={
+                  <ProtectedRoute allowedRole="ADMIN">
+                    <AdminDashboardPage showToast={showToast} />
+                  </ProtectedRoute>
+                }
+              />
+
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </main>
 
           <Footer />
 
           <VoiceAssistant
             isOpen={voiceOpen}
+            onOpen={() => setVoiceOpen(true)}
             onClose={() => setVoiceOpen(false)}
           />
 

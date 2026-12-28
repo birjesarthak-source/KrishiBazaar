@@ -6,6 +6,7 @@ import com.agribazaar.common.ApiResponse;
 import com.agribazaar.config.AuthenticatedUser;
 import com.agribazaar.crop.CropListing;
 import com.agribazaar.crop.CropListingRepository;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -41,6 +42,9 @@ public class VoiceController {
 
     @GetMapping("/price-lookup")
     public ResponseEntity<ApiResponse<Map<String, Object>>> lookupPrice(@RequestParam String crop) {
+        if (crop == null || crop.isBlank()) {
+            return ResponseEntity.badRequest().body(ApiResponse.fail("Crop query must not be empty."));
+        }
         String query = crop.trim().toLowerCase();
 
         List<CropListing> matchingListings = listingRepository.findByStatusOrderByCreatedAtDesc("AVAILABLE")
@@ -98,7 +102,7 @@ public class VoiceController {
     @PostMapping("/log")
     public ResponseEntity<ApiResponse<Void>> logVoiceCommand(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @RequestBody VoiceLogRequest req
+            @Valid @RequestBody VoiceLogRequest req
     ) {
         VoiceCommandLog log = new VoiceCommandLog();
         log.setUserId(user != null ? user.userId() : null);

@@ -88,6 +88,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - On startup, `DataSeeder` populates starter crop categories, sample demo accounts, sample crops, and clearly tagged demonstration market prices (`isDemoData = true`) if tables are empty.
   - **Demo Farmer Login:** `9876543210` / `farmer123`
   - **Demo Customer Login:** `9123456780` / `customer123`
+  - **Demo Admin Login:** `9000000000` / `admin123`
 
 ---
 

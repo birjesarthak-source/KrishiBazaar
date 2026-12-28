@@ -215,7 +215,22 @@ public class AuthService {
 
         String token = jwtUtil.generateToken(user.getId(), user.getRole().name(), user.getFullName());
 
-        if (user.getRole() == UserRole.FARMER) {
+        if (user.getRole() == UserRole.ADMIN) {
+            return new AuthResponse(
+                    token,
+                    new AuthResponse.UserSummary(
+                            user.getId(),
+                            null,
+                            user.getFullName(),
+                            user.getMobileNumber(),
+                            user.getEmail(),
+                            user.getRole().name(),
+                            "Karnataka",
+                            "Bengaluru",
+                            "ACTIVE"
+                    )
+            );
+        } else if (user.getRole() == UserRole.FARMER) {
             Farmer farmer = farmerRepository.findByUserId(user.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Farmer profile missing."));
             return new AuthResponse(

@@ -1,14 +1,13 @@
 /**
  * Rule-based Voice Command Parser for KrishiBazaar.
  * Uses deterministic pattern matching (no paid AI APIs).
- * Designed with an extensible language dictionary so Hindi ('hi-IN') and Kannada ('kn-IN')
- * phrase tables can be added cleanly later.
+ * Supports English (en-IN), Hindi (hi-IN), and Kannada (kn-IN) multi-lingual dictionary mapping.
  */
 
 export const SUPPORTED_LANGUAGES = [
   { code: 'en-IN', label: 'English (India)', active: true },
-  { code: 'hi-IN', label: 'Hindi (Planned)', active: false },
-  { code: 'kn-IN', label: 'Kannada (Planned)', active: false },
+  { code: 'hi-IN', label: 'हिंदी (Hindi)', active: true },
+  { code: 'kn-IN', label: 'ಕನ್ನಡ (Kannada)', active: true },
 ];
 
 const KNOWN_STATES = [
@@ -17,6 +16,118 @@ const KNOWN_STATES = [
   'maharashtra', 'odisha', 'punjab', 'rajasthan', 'tamil nadu', 'telangana',
   'uttar pradesh', 'uttarakhand', 'west bengal',
 ];
+
+const CROP_ALIASES = {
+  tomato: ['tomato', 'tomatoes', 'tamato', 'tomoto', 'tometo', 'tamatar', 'टमाटर', 'ಟೊಮೆಟೊ'],
+  onion: ['onion', 'onions', 'onyn', 'pyaaz', 'pyaz', 'प्याज', 'ಈರುಳ್ಳಿ'],
+  potato: ['potato', 'potatoes', 'potatoe', 'aloo', 'aaloo', 'आलू', 'ಆಲೂಗಡ್ಡೆ'],
+  wheat: ['wheat', 'gehu', 'gehun', 'गेहूं', 'ಗೋಧಿ'],
+  rice: ['rice', 'chawal', 'chaaval', 'चावल', 'ಅಕ್ಕಿ'],
+  mango: ['mango', 'mangoes', 'aam', 'आम', 'ಮಾವಿನಹಣ್ಣು'],
+  groundnut: ['groundnut', 'groundnuts', 'peanut', 'peanuts', 'mungfali', 'मूंगफली'],
+  mustard: ['mustard', 'sarson', 'सरसों'],
+  turmeric: ['turmeric', 'haldi', 'हल्दी', 'ಅರಿಶಿನ'],
+  soybean: ['soybean', 'soyabean', 'soya', 'soya bean', 'सोयाबीन'],
+  cotton: ['cotton', 'kapas', 'कपास'],
+  maize: ['maize', 'corn', 'makka', 'मक्का'],
+};
+
+const WORD_ALIASES = {
+  show: ['show', 'shw', 'dikhawo', 'dikhao', 'दिखाओ', 'ತೋರಿಸಿ'],
+  find: ['find', 'fnd', 'dhundo', 'khodo', 'खोजो', 'ಹುಡುಕಿ'],
+  search: ['search', 'serch', 'dhundho', 'खोज', 'ಹುಡುಕು'],
+  buy: ['buy', 'bai', 'khareedo', 'खरीद', 'ಖರೀದಿ'],
+  open: ['open', 'opn', 'kholo', 'खोलो', 'ತೆರೆಯಿರಿ'],
+  help: ['help', 'sahaya', 'sahay', 'madad', 'मदद', 'सहायता', 'ಸಹಾಯ'],
+  price: ['price', 'pric', 'rate', 'cost', 'value', 'dam', 'dham', 'मूल्य', 'दाम', 'ಬೆಲೆ'],
+  marketplace: ['marketplace', 'market place', 'bazaar', 'bazar', 'bajar', 'bzar', 'बाजार', 'बजार', 'बाज़ार', 'बाजार', 'ಬಜಾರ್', 'ಬಾಜಾರ್', 'मंडी', 'ಮಾರುಕಟ್ಟೆ'],
+  analytics: ['analytics', 'analytcs', 'analysis', 'trend', 'trends', 'विश्लेषण', 'ವಿಶ್ಲೇಷಣೆ'],
+  demand: ['demand', 'demnd', 'maang', 'मांग', 'बेडिक', 'ಬೇಡಿಕೆ'],
+  farmer: ['farmer', 'farmar', 'kisan', 'kisaan', 'किसान', 'ರೈತ'],
+  customer: ['customer', 'custmer', 'grahak', 'ग्राहक', 'ಗ್ರಾಹಕ'],
+  dashboard: ['dashboard', 'dashbord', 'डैशबोर्ड', 'ಡ್ಯಾಶ್ಬೋರ್ಡ್'],
+  register: ['register', 'registration', 'ragister', 'panjikaran', 'पंजीकरण', 'नौंदणी', 'नॉंदणी', 'नॉन्दणी', 'ನೋಂದಣಿ'],
+  login: ['login', 'log in', 'signin', 'sign in', 'लॉगिन', 'ಪ್ರವೇಶ'],
+  home: ['home', 'ghar', 'घर', 'ಮನೆ'],
+};
+
+function editDistance(a, b) {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const matrix = Array.from({ length: rows }, () => Array(cols).fill(0));
+  for (let i = 0; i < rows; i++) matrix[i][0] = i;
+  for (let j = 0; j < cols; j++) matrix[0][j] = j;
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+  }
+  return matrix[a.length][b.length];
+}
+
+function fuzzyCanonical(word, candidates) {
+  const normalized = word.toLowerCase().normalize('NFKC');
+  const exact = candidates.find((candidate) => candidate.toLowerCase() === normalized);
+  if (exact) return exact;
+
+  if (normalized.length < 4) return normalized;
+  let best = normalized;
+  let bestDistance = Infinity;
+  candidates.forEach((candidate) => {
+    const distance = editDistance(normalized, candidate.toLowerCase());
+    const maxDistance = normalized.length >= 7 ? 2 : 1;
+    if (distance <= maxDistance && distance < bestDistance) {
+      best = candidate;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
+function fuzzyAliasCanonical(word, aliasEntries) {
+  const normalized = word.toLowerCase().normalize('NFKC');
+  let bestCanonical = normalized;
+  let bestDistance = Infinity;
+  aliasEntries.forEach(([alias, canonical]) => {
+    const distance = editDistance(normalized, alias.toLowerCase());
+    const maxDistance = normalized.length >= 7 ? 2 : normalized.length >= 5 ? 2 : 1;
+    if (distance <= maxDistance && distance < bestDistance) {
+      bestCanonical = canonical;
+      bestDistance = distance;
+    }
+  });
+  return bestCanonical;
+}
+
+function normalizeSpeech(text) {
+  const lower = text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[?.!,;:"'()[\]{}]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const aliasEntries = Object.entries(WORD_ALIASES).flatMap(([canonical, aliases]) =>
+    aliases.map((alias) => [alias, canonical])
+  );
+  const aliasMap = new Map(aliasEntries);
+  const canonicalWords = Object.keys(WORD_ALIASES);
+
+  return lower
+    .split(' ')
+    .map((word) => {
+      const alias = aliasMap.get(word);
+      if (alias) return alias;
+      const fuzzyAlias = fuzzyAliasCanonical(word, aliasEntries);
+      if (fuzzyAlias !== word) return fuzzyAlias;
+      return fuzzyCanonical(word, canonicalWords);
+    })
+    .join(' ');
+}
 
 function cleanCropWord(raw) {
   return raw
@@ -27,12 +138,150 @@ function cleanCropWord(raw) {
     .replace(/s$/i, (m, offset, str) => (str.toLowerCase().endsWith('onions') ? '' : m));
 }
 
+function canonicalizeCrop(raw) {
+  const clean = cleanCropWord(raw).toLowerCase();
+  const entries = Object.entries(CROP_ALIASES);
+  const exact = entries.find(([, aliases]) =>
+    aliases.some((alias) => alias.toLowerCase() === clean)
+  );
+  if (exact) return exact[0];
+
+  let best = clean;
+  let bestDistance = Infinity;
+  entries.forEach(([canonical, aliases]) => {
+    aliases.forEach((alias) => {
+      const distance = editDistance(clean, alias.toLowerCase());
+      const maxDistance = clean.length >= 5 ? 2 : 1;
+      if (distance <= maxDistance && distance < bestDistance) {
+        best = canonical;
+        bestDistance = distance;
+      }
+    });
+  });
+  return best;
+}
+
+function canonicalizeState(raw) {
+  const clean = raw.toLowerCase().trim();
+  const exact = KNOWN_STATES.find((state) => state === clean);
+  if (exact) return exact;
+
+  let best = '';
+  let bestDistance = Infinity;
+  KNOWN_STATES.forEach((state) => {
+    const distance = editDistance(clean, state);
+    const maxDistance = clean.length >= 7 ? 2 : 1;
+    if (distance <= maxDistance && distance < bestDistance) {
+      best = state;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
+const HINDI_MAP = {
+  'टमाटर': 'tomato',
+  'प्याज': 'onion',
+  'आलू': 'potato',
+  'गेहूं': 'wheat',
+  'चावल': 'rice',
+  'धान': 'rice',
+  'मक्का': 'maize',
+  'गन्ना': 'sugarcane',
+  'कपास': 'cotton',
+  'केला': 'banana',
+  'आम': 'mango',
+  'मिर्च': 'chilli',
+  'लहसुन': 'garlic',
+  'अदरक': 'ginger',
+  'बाजार': 'marketplace',
+  'बाज़ार': 'marketplace',
+  'मंडी': 'marketplace',
+  'मूल्य': 'price',
+  'दाम': 'price',
+  'भाव': 'price',
+  'कीमत': 'price',
+  'रेट': 'price',
+  'विश्लेषण': 'analytics',
+  'मांग': 'demand',
+  'दिखाओ': 'show',
+  'दिखाएं': 'show',
+  'खोलो': 'show',
+  'खोजो': 'search',
+  'किसान': 'farmer',
+  'ग्राहक': 'customer',
+  'डैशबोर्ड': 'dashboard',
+  'लॉगिन': 'login',
+  'होम': 'home',
+  'महाराष्ट्र': 'in maharashtra',
+  'कर्नाटक': 'in karnataka',
+  'पंजाब': 'in punjab',
+  'गुजरात': 'in gujarat',
+};
+
+const KANNADA_MAP = {
+  'ಟೊಮೆಟೊ': 'tomato',
+  'ಈರುಳ್ಳಿ': 'onion',
+  'ಆಲೂಗಡ್ಡೆ': 'potato',
+  'ಗೋಧಿ': 'wheat',
+  'ಅಕ್ಕಿ': 'rice',
+  'ಭತ್ತ': 'rice',
+  'ಮೆಕ್ಕೆಜೋಳ': 'maize',
+  'ಕಬ್ಬು': 'sugarcane',
+  'ಹತ್ತಿ': 'cotton',
+  'ಬಾಳೆಹಣ್ಣು': 'banana',
+  'ಮಾವು': 'mango',
+  'ಮೆಣಸಿನಕಾಯಿ': 'chilli',
+  'ಬೆಳ್ಳುಳ್ಳಿ': 'garlic',
+  'ಶುಂಠಿ': 'ginger',
+  'ಮಾರುಕಟ್ಟೆ': 'marketplace',
+  'ಬೆಲೆ': 'price',
+  'ದರ': 'price',
+  'ವಿಶ್ಲೇಷಣೆ': 'analytics',
+  'ಬೇಡಿಕೆ': 'demand',
+  'ತೋರಿಸಿ': 'show',
+  'ತೆರೆಯಿರಿ': 'show',
+  'ಹುಡುಕಿ': 'search',
+  'ರೈತ': 'farmer',
+  'ಗ್ರಾಹಕ': 'customer',
+  'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್': 'dashboard',
+  'ಲಾಗಿನ್': 'login',
+  'ಮುಖಪುಟ': 'home',
+  'ಕರ್ನಾಟಕ': 'in karnataka',
+  'ಮಹಾರಾಷ್ಟ್ರ': 'in maharashtra',
+};
+
 export function parseVoiceCommand(transcript) {
   const text = (transcript || '').trim();
-  const lower = text.toLowerCase();
+  let translatedText = text;
+  
+  Object.keys(HINDI_MAP).forEach((k) => {
+    if (translatedText.includes(k)) {
+      translatedText = translatedText.replace(new RegExp(k, 'g'), HINDI_MAP[k]);
+    }
+  });
+  Object.keys(KANNADA_MAP).forEach((k) => {
+    if (translatedText.includes(k)) {
+      translatedText = translatedText.replace(new RegExp(k, 'g'), KANNADA_MAP[k]);
+    }
+  });
+
+  const lower = normalizeSpeech(translatedText);
 
   if (!lower) {
     return { intent: 'UNKNOWN', message: 'No speech detected. Please try again.' };
+  }
+
+  if (
+    lower.includes('register') &&
+    (lower.includes('help') || lower.includes('how') || lower.includes('guide') || lower.includes('sahaya'))
+  ) {
+    const requiredRole = lower.includes('farmer')
+      ? 'FARMER'
+      : lower.includes('customer')
+      ? 'CUSTOMER'
+      : null;
+    return { intent: 'REGISTRATION_HELP', requiredRole };
   }
 
   // 1. Voice Analytics queries
@@ -46,11 +295,15 @@ export function parseVoiceCommand(transcript) {
     return { intent: 'NAVIGATE', path: '/analytics', spoken: 'Opening the agricultural analytics dashboard.' };
   }
 
-  // 2. Voice Price Enquiry: "What is the price of tomatoes?"
-  const priceMatch = lower.match(/(?:price|rate|cost)\s+(?:of|for)\s+(.+)/i);
+  // 2. Voice Price Enquiry: "What is the price of tomatoes?" or "tomato price"
+  const priceMatch =
+    lower.match(/(?:price|rate|cost)\s+(?:of|for)\s+(.+)/i) ||
+    lower.match(/(.+?)\s+(?:price|rate|cost)$/i);
   if (priceMatch && priceMatch[1]) {
-    const crop = cleanCropWord(priceMatch[1]);
-    return { intent: 'PRICE_LOOKUP', crop };
+    const crop = canonicalizeCrop(priceMatch[1]);
+    if (crop) {
+      return { intent: 'PRICE_LOOKUP', crop };
+    }
   }
 
   // 3. Voice Registration & Form Field Filling
@@ -93,14 +346,17 @@ export function parseVoiceCommand(transcript) {
   }
 
   // 6. Voice Crop Search: "Show tomatoes", "Find onion sellers in Karnataka", "Search for rice"
-  const stateFound = KNOWN_STATES.find((st) => lower.includes(`in ${st}`));
+  const stateMatch = lower.match(/(?:in|from)\s+(.+)$/i);
+  const stateFound = stateMatch ? canonicalizeState(stateMatch[1]) : '';
   let searchPart = lower;
   if (stateFound) {
-    searchPart = lower.replace(`in ${stateFound}`, '');
+    searchPart = lower.replace(new RegExp(`(?:in|from)\\s+${stateMatch[1]}$`, 'i'), '');
   }
-  const searchMatch = searchPart.match(/(?:show|find|search(?:\s+for)?|buy)\s+(.+)/i);
+  const searchMatch =
+    searchPart.match(/(?:show|find|search(?:\s+for)?|buy)\s+(.+)/i) ||
+    searchPart.match(/(.+?)\s+(?:show|find|search|buy)$/i);
   if (searchMatch && searchMatch[1]) {
-    const cropQuery = cleanCropWord(searchMatch[1]);
+    const cropQuery = canonicalizeCrop(searchMatch[1]);
     return {
       intent: 'SEARCH_CROP',
       query: cropQuery,

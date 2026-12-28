@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MessageSquare, Package, User, Clock } from 'lucide-react';
+import { Heart, MessageSquare, Package, User, Clock, ArrowUpRight, MapPin } from 'lucide-react';
 import { customerService } from '../shared/services/customerService';
 import CropCard from '../shared/components/CropCard';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
@@ -55,53 +55,80 @@ export default function CustomerDashboardPage({ showToast }) {
     }
   };
 
-  if (loading) return <LoadingSpinner label="Loading Customer Dashboard..." />;
-  if (error) return <div className="max-w-6xl mx-auto p-6"><ErrorMessage message={error} onRetry={loadData} /></div>;
+  if (loading) return <LoadingSpinner label="Loading your account..." />;
+  if (error) {
+    return (
+      <div className="max-w-6xl mx-auto p-6">
+        <ErrorMessage message={error} onRetry={loadData} />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-agri-900 to-agri-800 text-white rounded-3xl p-7 shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <span className="bg-white/10 text-emerald-200 px-3 py-1 rounded-full text-xs font-bold uppercase">
-            Customer Dashboard
+      {/* Editorial Hero */}
+      <div className="relative overflow-hidden bg-agri-900 text-ivory rounded-[24px] p-7 sm:p-9 shadow-editorial flex flex-col sm:flex-row justify-between items-start sm:items-end gap-5">
+        <div className="bg-grid-pattern absolute inset-0 opacity-40 pointer-events-none" />
+        <div className="relative space-y-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300">
+            <User className="w-3.5 h-3.5" /> Buyer Account
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black mt-2">Welcome, {profile?.fullName}</h1>
-          <p className="text-xs sm:text-sm text-emerald-100/85 mt-1">
-            {profile?.district}, {profile?.state} • Mobile: {profile?.mobileNumber}
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight">
+            Hello, {profile?.fullName}
+          </h1>
+          <p className="text-xs sm:text-sm text-sage-200 flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-terracotta-300" />
+              {profile?.district}, {profile?.state}
+            </span>
+            <span>• {profile?.mobileNumber}</span>
           </p>
         </div>
+
         <Link
           to="/marketplace"
-          className="bg-earth-400 hover:bg-earth-500 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl text-sm"
+          className="relative inline-flex items-center gap-2 bg-ivory hover:bg-sand text-agri-900 font-semibold px-5 py-2.5 rounded-full text-sm shadow-sm transition-colors"
         >
-          Browse Marketplace
+          Browse Harvests <ArrowUpRight className="w-4 h-4" />
         </Link>
       </div>
 
-      {/* Profile Summary */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-agri-100 text-agri-700 flex items-center justify-center">
-            <User className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-black text-slate-900">{profile?.fullName}</h3>
-            <p className="text-xs text-slate-500">
-              {profile?.email} • {profile?.address}, {profile?.district}, {profile?.state}
-            </p>
-          </div>
-        </div>
+      {/* Stat Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: 'Saved Crops', value: favourites.length, icon: Heart, accent: 'text-terracotta-500 bg-terracotta-50' },
+          { label: 'Active Enquiries', value: enquiries.length, icon: MessageSquare, accent: 'text-agri-800 bg-agri-50' },
+          { label: 'Pickup Orders', value: orders.length, icon: Package, accent: 'text-earth-700 bg-earth-50' },
+          { label: 'Recently Viewed', value: recentCrops.length, icon: Clock, accent: 'text-sage-700 bg-sand' },
+        ].map((s) => {
+          const Icon = s.icon;
+          return (
+            <div key={s.label} className="bg-white rounded-2xl border border-line p-5 shadow-card flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-semibold text-sage-500 uppercase tracking-wider">{s.label}</div>
+                <div className="font-display text-3xl font-bold text-charcoal mt-1">{s.value}</div>
+              </div>
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${s.accent}`}>
+                <Icon className="w-5 h-5" />
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Favourite Crops */}
+      {/* Saved / Favourite Crops */}
       <section className="space-y-4">
-        <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-          <Heart className="w-5 h-5 text-rose-500" /> Favourite Crops ({favourites.length})
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-2xl font-semibold text-charcoal">
+            Saved Harvests
+          </h2>
+          <Link to="/marketplace" className="text-xs font-semibold text-agri-800 hover:text-terracotta-600">
+            Find more →
+          </Link>
+        </div>
         {favourites.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 text-xs text-slate-500">
-            Tap the heart icon on any crop card in the marketplace to save it here.
+          <div className="bg-white rounded-2xl border border-line p-8 text-center text-sm text-sage-500">
+            Tap the heart on any crop card in the marketplace to keep it saved here.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -112,12 +139,10 @@ export default function CustomerDashboardPage({ showToast }) {
         )}
       </section>
 
-      {/* Recently Viewed Crops */}
+      {/* Recently Viewed */}
       {recentCrops.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-            <Clock className="w-5 h-5 text-agri-600" /> Recently Viewed Crops
-          </h2>
+          <h2 className="font-display text-2xl font-semibold text-charcoal">Recently Viewed</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {recentCrops.slice(0, 4).map((crop) => (
               <CropCard key={crop.id} crop={crop} />
@@ -126,27 +151,29 @@ export default function CustomerDashboardPage({ showToast }) {
         </section>
       )}
 
-      {/* Enquiries & Order History */}
+      {/* Enquiries & Orders */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-          <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-agri-600" /> Recent Enquiries ({enquiries.length})
+        <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
+          <h3 className="font-display text-xl font-semibold text-charcoal flex items-center gap-2">
+            <MessageSquare className="w-5 h-5 text-agri-700" /> Enquiries ({enquiries.length})
           </h3>
           {enquiries.length === 0 ? (
-            <p className="text-xs text-slate-500">No enquiries sent yet.</p>
+            <p className="text-sm text-sage-500">No enquiries sent yet.</p>
           ) : (
             <div className="space-y-3">
               {enquiries.map((e) => (
-                <div key={e.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-1">
+                <div key={e.id} className="p-4 rounded-xl border border-line bg-cream space-y-1">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-extrabold text-slate-900">{e.cropName}</span>
-                    <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-full font-bold">{e.status}</span>
+                    <span className="font-bold text-charcoal">{e.cropName}</span>
+                    <span className="bg-white border border-line px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-agri-800">
+                      {e.status}
+                    </span>
                   </div>
-                  <p className="text-xs text-slate-600">
-                    Farmer: {e.farmerName} ({e.farmerMobile}) • Qty: {e.requestedQuantity} {e.unit}
+                  <p className="text-xs text-sage-600">
+                    Grower: {e.farmerName} ({e.farmerMobile}) · Qty: {e.requestedQuantity} {e.unit}
                   </p>
                   {e.farmerReply && (
-                    <p className="text-xs font-semibold text-agri-700">Farmer Reply: "{e.farmerReply}"</p>
+                    <p className="text-xs font-semibold text-agri-800 pt-1">Reply: “{e.farmerReply}”</p>
                   )}
                 </div>
               ))}
@@ -154,30 +181,32 @@ export default function CustomerDashboardPage({ showToast }) {
           )}
         </div>
 
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-          <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-            <Package className="w-5 h-5 text-agri-600" /> Pickup Order History ({orders.length})
+        <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
+          <h3 className="font-display text-xl font-semibold text-charcoal flex items-center gap-2">
+            <Package className="w-5 h-5 text-terracotta-500" /> Pickup Orders ({orders.length})
           </h3>
           {orders.length === 0 ? (
-            <p className="text-xs text-slate-500">No pickup orders placed yet.</p>
+            <p className="text-sm text-sage-500">No pickup orders placed yet.</p>
           ) : (
             <div className="space-y-3">
               {orders.map((o) => (
-                <div key={o.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
+                <div key={o.id} className="p-4 rounded-xl border border-line bg-cream space-y-2">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-extrabold">Order #{o.id} • ₹{o.totalAmount}</span>
-                    <span className="bg-agri-100 text-agri-800 px-2.5 py-0.5 rounded-full font-bold">{o.status}</span>
+                    <span className="font-bold text-charcoal">Order #{o.id} · ₹{o.totalAmount}</span>
+                    <span className="bg-agri-100 text-agri-900 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                      {o.status}
+                    </span>
                   </div>
-                  <p className="text-xs text-slate-700 font-semibold">
-                    {o.items?.[0]?.cropName} ({o.items?.[0]?.quantity} {o.items?.[0]?.unit}) • Farmer: {o.farmerName} ({o.farmerMobile})
+                  <p className="text-xs text-sage-700 font-medium">
+                    {o.items?.[0]?.cropName} ({o.items?.[0]?.quantity} {o.items?.[0]?.unit}) · {o.farmerName} ({o.farmerMobile})
                   </p>
                   {o.status === 'PENDING' && (
                     <button
                       type="button"
                       onClick={() => handleCancelOrder(o.id)}
-                      className="text-xs font-bold text-red-600 hover:underline"
+                      className="text-xs font-semibold text-terracotta-600 hover:underline"
                     >
-                      Cancel Eligible Order
+                      Cancel order
                     </button>
                   )}
                 </div>
