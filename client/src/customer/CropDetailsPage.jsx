@@ -116,11 +116,11 @@ export default function CropDetailsPage({ showToast }) {
   const cleanPhone = (crop.contactPhone || '').replace(/\D/g, '');
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="text-xs font-bold text-slate-600 hover:text-agri-700 inline-flex items-center gap-1.5"
+        className="text-xs font-semibold text-sage-600 hover:text-agri-900 inline-flex items-center gap-1.5 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" /> Back to Marketplace
       </button>
@@ -128,8 +128,8 @@ export default function CropDetailsPage({ showToast }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left: Media gallery & Map */}
         <div className="lg:col-span-7 space-y-5">
-          <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
-            <div className="h-80 sm:h-96 bg-slate-100 relative">
+          <div className="bg-white rounded-2xl border border-line overflow-hidden shadow-card">
+            <div className="aspect-[16/10] sm:h-[420px] sm:aspect-auto bg-sand relative">
               {activeMedia.mediaType === 'VIDEO' ? (
                 <video
                   src={resolveMediaUrl(activeMedia.mediaUrl)}
@@ -145,11 +145,11 @@ export default function CropDetailsPage({ showToast }) {
                 />
               )}
               <div className="absolute top-4 left-4 flex gap-2">
-                <span className="bg-white/95 text-agri-800 text-xs font-extrabold px-3 py-1 rounded-full shadow">
+                <span className="bg-ivory/95 backdrop-blur-sm text-agri-900 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm">
                   {crop.categoryName}
                 </span>
                 {crop.cultivationType === 'ORGANIC' && (
-                  <span className="bg-emerald-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow flex items-center gap-1">
+                  <span className="bg-agri-900 text-gold-300 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm flex items-center gap-1">
                     <Leaf className="w-3.5 h-3.5" /> Organic
                   </span>
                 )}
@@ -157,18 +157,18 @@ export default function CropDetailsPage({ showToast }) {
             </div>
 
             {mediaItems.length > 1 && (
-              <div className="p-3 flex gap-2.5 overflow-x-auto bg-slate-50 border-t border-slate-200">
+              <div className="p-3 flex gap-2.5 overflow-x-auto bg-cream border-t border-line">
                 {mediaItems.map((m, idx) => (
                   <button
                     key={m.id || idx}
                     type="button"
                     onClick={() => setSelectedMediaIdx(idx)}
-                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 ${
-                      idx === selectedMediaIdx ? 'border-agri-600' : 'border-transparent'
+                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
+                      idx === selectedMediaIdx ? 'border-agri-900' : 'border-transparent opacity-75 hover:opacity-100'
                     }`}
                   >
                     {m.mediaType === 'VIDEO' ? (
-                      <div className="w-full h-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center">
+                      <div className="w-full h-full bg-charcoal text-ivory text-[10px] font-bold flex items-center justify-center">
                         VIDEO
                       </div>
                     ) : (
@@ -194,74 +194,102 @@ export default function CropDetailsPage({ showToast }) {
 
         {/* Right: Info, Direct Contact, Enquiry & Order */}
         <div className="lg:col-span-5 space-y-5">
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-500 flex items-center gap-1">
-                <MapPin className="w-4 h-4 text-agri-600" />
+          <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-sage-600 flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-terracotta-500" />
                 {crop.farmerVillage}, {crop.farmerDistrict}, {crop.farmerState}
               </span>
-              <span className="bg-agri-50 text-agri-800 px-2.5 py-1 rounded-full font-bold flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5" /> {crop.farmerVerificationStatus}
+              <span className="bg-agri-50 border border-agri-200 text-agri-800 px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-agri-600" /> {crop.farmerVerificationStatus === 'VERIFIED' ? 'Verified Grower' : 'Pending Review'}
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-              {crop.cropName} {crop.variety ? `(${crop.variety})` : ''}
-            </h1>
+            <div>
+              <h1 className="font-display text-3xl font-semibold text-charcoal leading-tight">
+                {crop.cropName}
+              </h1>
+              {crop.variety && (
+                <p className="text-sm font-medium text-sage-500 mt-0.5">Variety: {crop.variety}</p>
+              )}
+            </div>
 
-            <p className="text-sm text-slate-600 leading-relaxed">{crop.description}</p>
+            <p className="text-sm text-sage-700 leading-relaxed">{crop.description}</p>
 
-            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-              <div className="bg-agri-50/70 rounded-2xl p-3.5">
-                <div className="text-[11px] font-bold text-agri-800 uppercase">Price</div>
-                <div className="text-2xl font-black text-slate-900">
-                  ₹{crop.pricePerUnit} <span className="text-xs font-semibold text-slate-500">/ {crop.unit}</span>
+            <div className="grid grid-cols-2 gap-3 pt-4 border-t border-line">
+              <div className="bg-cream border border-line rounded-xl p-3.5">
+                <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">Farm-Gate Price</div>
+                <div className="font-display text-2xl font-bold text-agri-900 mt-0.5">
+                  ₹{crop.pricePerUnit} <span className="font-sans text-xs font-medium text-sage-500">/ {crop.unit}</span>
                 </div>
               </div>
-              <div className="bg-slate-50 rounded-2xl p-3.5">
-                <div className="text-[11px] font-bold text-slate-500 uppercase">Available Stock</div>
-                <div className="text-2xl font-black text-agri-700">
-                  {crop.quantityAvailable} <span className="text-xs font-semibold">{crop.unit}</span>
+              <div className="bg-cream border border-line rounded-xl p-3.5">
+                <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">Available Stock</div>
+                <div className="font-display text-2xl font-bold text-charcoal mt-0.5">
+                  {crop.quantityAvailable} <span className="font-sans text-xs font-medium text-sage-500">{crop.unit}</span>
                 </div>
               </div>
             </div>
 
-            <div className="text-xs text-slate-600 space-y-1.5 bg-slate-50 rounded-2xl p-4 border border-slate-200/70">
+            <div className="text-xs text-sage-700 space-y-2 bg-sand/60 rounded-xl p-4 border border-line">
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-agri-600" />
-                <span>Harvest Date: <strong>{crop.harvestDate}</strong></span>
+                <Calendar className="w-4 h-4 text-terracotta-500 shrink-0" />
+                <span>Harvested: <strong className="text-charcoal">{crop.harvestDate}</strong></span>
               </div>
-              <div>Farmer: <strong>{crop.farmerName}</strong></div>
-              <div>Pickup Area: <strong>{crop.pickupLocationDisplay}</strong></div>
+              <div>Grower: <strong className="text-charcoal">{crop.farmerName}</strong></div>
+              <div>Pickup Area: <strong className="text-charcoal">{crop.pickupLocationDisplay}</strong></div>
+              {(crop.qualityGrade || crop.packagingType || crop.minOrderQty || crop.shelfLifeDays || crop.moisturePercent) && (
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-2.5 mt-2 border-t border-line">
+                  {crop.qualityGrade && (
+                    <div>Grade: <strong className="text-charcoal">{crop.qualityGrade}</strong></div>
+                  )}
+                  {crop.packagingType && (
+                    <div>Pack: <strong className="text-charcoal">{crop.packagingType}</strong></div>
+                  )}
+                  {crop.minOrderQty != null && (
+                    <div>Min Order: <strong className="text-charcoal">{crop.minOrderQty} {crop.unit}</strong></div>
+                  )}
+                  {crop.shelfLifeDays != null && (
+                    <div>Shelf Life: <strong className="text-charcoal">{crop.shelfLifeDays} days</strong></div>
+                  )}
+                  {crop.moisturePercent != null && (
+                    <div>Moisture: <strong className="text-charcoal">{crop.moisturePercent}%</strong></div>
+                  )}
+                  {crop.demoListing && (
+                    <div className="text-[11px] text-earth-700 font-semibold col-span-2">
+                      Demo showcase listing (prices anchored to live Karnataka APMC rates)
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Direct Contact Farmer Buttons */}
             <div className="grid grid-cols-2 gap-3">
               <a
                 href={`tel:+91${cleanPhone}`}
-                className="bg-agri-600 hover:bg-agri-700 text-white font-bold py-3 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow"
+                className="bg-agri-900 hover:bg-agri-800 text-ivory font-semibold py-3 rounded-full text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
               >
-                <Phone className="w-4 h-4" /> Call Farmer
+                <Phone className="w-4 h-4 text-gold-300" /> Call Farmer
               </a>
               <a
                 href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Hello ${crop.farmerName}, I saw ${crop.cropName} on KrishiBazaar.`)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow"
+                className="bg-white hover:bg-agri-50 border border-line text-agri-900 font-semibold py-3 rounded-full text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
               >
-                <MessageCircle className="w-4 h-4" /> WhatsApp
+                <MessageCircle className="w-4 h-4 text-agri-600" /> WhatsApp
               </a>
             </div>
           </div>
 
           {/* Enquiry / Direct Pickup Order Panel */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
+            <div className="grid grid-cols-2 gap-1.5 bg-sand p-1 rounded-full">
               <button
                 type="button"
                 onClick={() => setActionMode('enquiry')}
-                className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
-                  actionMode === 'enquiry' ? 'bg-white text-agri-700 shadow-sm' : 'text-slate-600'
+                className={`py-2 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                  actionMode === 'enquiry' ? 'bg-white text-agri-900 shadow-sm' : 'text-sage-600'
                 }`}
               >
                 <MessageSquare className="w-3.5 h-3.5" /> Send Enquiry
@@ -269,8 +297,8 @@ export default function CropDetailsPage({ showToast }) {
               <button
                 type="button"
                 onClick={() => setActionMode('order')}
-                className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
-                  actionMode === 'order' ? 'bg-white text-agri-700 shadow-sm' : 'text-slate-600'
+                className={`py-2 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                  actionMode === 'order' ? 'bg-white text-agri-900 shadow-sm' : 'text-sage-600'
                 }`}
               >
                 <ShoppingBag className="w-3.5 h-3.5" /> Pickup Order
@@ -281,7 +309,7 @@ export default function CropDetailsPage({ showToast }) {
               <form onSubmit={handleSendEnquiry} className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                    <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
                       Required Qty ({crop.unit})
                     </label>
                     <input
@@ -291,12 +319,12 @@ export default function CropDetailsPage({ showToast }) {
                       step="any"
                       value={enqQty}
                       onChange={(e) => setEnqQty(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                      className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
-                      Offered Price (₹/{crop.unit})
+                    <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
+                      Offer Price (₹/{crop.unit})
                     </label>
                     <input
                       type="number"
@@ -304,22 +332,22 @@ export default function CropDetailsPage({ showToast }) {
                       step="any"
                       value={enqOffer}
                       onChange={(e) => setEnqOffer(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                      className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
                     />
                   </div>
                 </div>
                 <textarea
                   rows="2"
                   required
-                  placeholder="Ask about quality, bulk discount, or pickup timing..."
+                  placeholder="Ask about quality, bulk rates, or pickup timing..."
                   value={enqMessage}
                   onChange={(e) => setEnqMessage(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                  className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
                 />
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full bg-agri-600 hover:bg-agri-700 text-white font-bold py-3 rounded-xl text-sm"
+                  className="w-full bg-agri-900 hover:bg-agri-800 text-ivory font-semibold py-3 rounded-full text-sm transition-colors"
                 >
                   {submitting ? 'Sending...' : 'Send Enquiry to Farmer'}
                 </button>
@@ -327,7 +355,7 @@ export default function CropDetailsPage({ showToast }) {
             ) : (
               <form onSubmit={handlePlaceOrder} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
                     Order Quantity ({crop.unit})
                   </label>
                   <input
@@ -338,11 +366,11 @@ export default function CropDetailsPage({ showToast }) {
                     step="any"
                     value={orderQty}
                     onChange={(e) => setOrderQty(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                    className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
                     Delivery / Pickup Coordination Address
                   </label>
                   <input
@@ -351,7 +379,7 @@ export default function CropDetailsPage({ showToast }) {
                     placeholder="Your address or pickup point"
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                    className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
                   />
                 </div>
                 <input
@@ -359,15 +387,15 @@ export default function CropDetailsPage({ showToast }) {
                   placeholder="Pickup notes (optional)"
                   value={pickupNotes}
                   onChange={(e) => setPickupNotes(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                  className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
                 />
-                <div className="text-xs font-bold text-agri-800 bg-agri-50 rounded-xl p-2.5">
-                  Estimated Total: ₹{((Number(orderQty) || 0) * Number(crop.pricePerUnit || 0)).toLocaleString('en-IN')} (Direct pickup coordination — no online payment)
+                <div className="text-xs font-semibold text-agri-900 bg-agri-50 border border-agri-100 rounded-xl p-3">
+                  Estimated Total: <strong>₹{((Number(orderQty) || 0) * Number(crop.pricePerUnit || 0)).toLocaleString('en-IN')}</strong> · Direct pickup, no online payment
                 </div>
                 <button
                   type="submit"
                   disabled={submitting || crop.status !== 'AVAILABLE'}
-                  className="w-full bg-earth-500 hover:bg-earth-600 text-slate-950 font-extrabold py-3 rounded-xl text-sm"
+                  className="w-full bg-terracotta-500 hover:bg-terracotta-600 text-ivory font-semibold py-3 rounded-full text-sm transition-colors"
                 >
                   {submitting ? 'Submitting...' : 'Place Pickup Order'}
                 </button>

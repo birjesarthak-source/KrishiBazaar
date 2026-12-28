@@ -187,6 +187,12 @@ public class CropService {
                 shareExact,
                 distanceKm,
                 c.getStatus(),
+                c.getQualityGrade() != null ? c.getQualityGrade() : "Grade A",
+                c.getPackagingType() != null ? c.getPackagingType() : "Crate",
+                c.getMinOrderQty() != null ? c.getMinOrderQty() : BigDecimal.ONE,
+                c.getShelfLifeDays(),
+                c.getMoisturePercent(),
+                c.isDemoListing(),
                 mediaList,
                 c.getCreatedAt()
         );

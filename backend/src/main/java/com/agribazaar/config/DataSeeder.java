@@ -65,6 +65,7 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         seedCategories();
         seedDemoAccountsAndCrops();
+        seedKarnatakaShowcaseListings();
         seedDemoMarketPrices();
         seedDemoDemandSignals();
     }
@@ -185,6 +186,199 @@ public class DataSeeder implements CommandLineRunner {
         e2.setStatus("ACCEPTED");
         e2.setFarmerReply("Yes, morning 7 AM to 11 AM pickup available.");
         enquiryRepository.save(e2);
+    }
+
+    private void seedKarnatakaShowcaseListings() {
+        // Idempotent: skip if all showcase farmer listings already exist
+        if (listingRepository.count() >= 23) return;
+
+        CropCategory veg = categoryRepository.findByNameIgnoreCase("Vegetables").orElseThrow();
+        CropCategory fruit = categoryRepository.findByNameIgnoreCase("Fruits").orElseThrow();
+        CropCategory grain = categoryRepository.findByNameIgnoreCase("Grains").orElseThrow();
+        CropCategory pulse = categoryRepository.findByNameIgnoreCase("Pulses").orElseThrow();
+        CropCategory spice = categoryRepository.findByNameIgnoreCase("Spices").orElseThrow();
+        CropCategory oil = categoryRepository.findByNameIgnoreCase("Oilseeds").orElseThrow();
+
+        // Demo buyers only (no fake orders/enquiries that pollute real analytics)
+        createCustomerIfMissing(
+                "Kavitha Nair", "9100001001", "kavitha.buyer@krishibazaar.demo",
+                "14 Jayanagar 4th Block", "Karnataka", "Bengaluru Urban"
+        );
+        createCustomerIfMissing(
+                "Suresh Kulkarni", "9100001002", "suresh.buyer@krishibazaar.demo",
+                "48 Vidyanagar Main Road", "Karnataka", "Dharwad"
+        );
+
+        Farmer kolar = createFarmerIfMissing(
+                "Basavaraj Gowda", "9845012345", "basavaraj@krishibazaar.demo",
+                "Karnataka", "Kolar", "Malur", "Survey 42, Malur Taluk, Kolar",
+                13.0040, 77.9380, true, "CHECKS_PASSED_PENDING_REVIEW"
+        );
+        Farmer chikkaballapur = createFarmerIfMissing(
+                "Manjunath Reddy", "9845020001", "manjunath@krishibazaar.demo",
+                "Karnataka", "Chikkaballapur", "Sidlaghatta", "Plot 11, Sidlaghatta Road, Chikkaballapur",
+                13.3894, 77.8689, true, "CHECKS_PASSED_PENDING_REVIEW"
+        );
+        Farmer hassan = createFarmerIfMissing(
+                "Lakshmi Devi", "9845020002", "lakshmi@krishibazaar.demo",
+                "Karnataka", "Hassan", "Belur", "Green Valley Estate, Belur, Hassan",
+                13.1653, 75.8655, true, "CHECKS_PASSED_PENDING_REVIEW"
+        );
+        Farmer mandya = createFarmerIfMissing(
+                "Srinivas Murthy", "9845020003", "srinivas@krishibazaar.demo",
+                "Karnataka", "Mandya", "Maddur", "Cauvery Canal Plot 9, Maddur, Mandya",
+                12.5844, 77.0439, true, "CHECKS_PASSED_PENDING_REVIEW"
+        );
+        Farmer mysuru = createFarmerIfMissing(
+                "Ningappa Shetty", "9845020004", "ningappa@krishibazaar.demo",
+                "Karnataka", "Mysuru", "Nanjangud", "Riverbank Farm, Nanjangud, Mysuru",
+                12.1190, 76.6801, true, "CHECKS_PASSED_PENDING_REVIEW"
+        );
+        Farmer haveri = createFarmerIfMissing(
+                "Shivanand Patil", "9845020005", "shivanand@krishibazaar.demo",
+                "Karnataka", "Haveri", "Byadgi", "APMC Link Farm, Byadgi, Haveri",
+                14.6776, 75.4892, true, "CHECKS_PASSED_PENDING_REVIEW"
+        );
+        Farmer kalaburagi = createFarmerIfMissing(
+                "Mallikarjun Biradar", "9845020006", "mallikarjun@krishibazaar.demo",
+                "Karnataka", "Kalaburagi", "Sedam", "Black Soil Block 7, Sedam, Kalaburagi",
+                17.1794, 77.2870, true, "CHECKS_PASSED_PENDING_REVIEW"
+        );
+        Farmer tumakuru = createFarmerIfMissing(
+                "Nagarajappa K", "9845020007", "nagaraj@krishibazaar.demo",
+                "Karnataka", "Tumakuru", "Tiptur", "Coconut Grove 19, Tiptur, Tumakuru",
+                13.2572, 76.4775, true, "CHECKS_PASSED_PENDING_REVIEW"
+        );
+        Farmer dharwad = createFarmerIfMissing(
+                "Prakash Deshpande", "9845020008", "prakash@krishibazaar.demo",
+                "Karnataka", "Dharwad", "Hubballi", "Navalgund Road Plot 5, Dharwad",
+                15.4589, 75.0078, true, "CHECKS_PASSED_PENDING_REVIEW"
+        );
+
+        saveShowcaseCropIfMissing(chikkaballapur, veg, "Potato", "Jyoti Table",
+                new BigDecimal("1200"), "kg", new BigDecimal("24"), LocalDate.now().minusDays(2), "CONVENTIONAL",
+                "Clean, uniform Sidlaghatta potatoes sorted for retail and household storage.",
+                "https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Jute Sack", new BigDecimal("20"), 45, new BigDecimal("78.0"));
+
+        saveShowcaseCropIfMissing(kolar, veg, "Carrot", "Ooty Red",
+                new BigDecimal("650"), "kg", new BigDecimal("36"), LocalDate.now().minusDays(1), "ORGANIC",
+                "Crisp sweet Kolar red carrots washed in cold water and packed fresh.",
+                "https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=900&q=80",
+                "Export", "Crate", new BigDecimal("10"), 12, null);
+
+        saveShowcaseCropIfMissing(hassan, veg, "French Beans", "Selection-9",
+                new BigDecimal("480"), "kg", new BigDecimal("48"), LocalDate.now().minusDays(1), "CONVENTIONAL",
+                "Tender stringless green beans picked at dawn from Hassan highland plots.",
+                "https://images.unsplash.com/photo-1567375698348-5d9d5ae99de0?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Crate", new BigDecimal("5"), 6, null);
+
+        saveShowcaseCropIfMissing(dharwad, veg, "Red Onion", "Telagi Local",
+                new BigDecimal("2200"), "kg", new BigDecimal("28"), LocalDate.now().minusDays(3), "CONVENTIONAL",
+                "Low-moisture Dharwad onions cured naturally for longer pantry shelf life.",
+                "https://images.unsplash.com/photo-1618512495648-f9048f6e637d?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Mesh Bag", new BigDecimal("25"), 60, new BigDecimal("13.5"));
+
+        saveShowcaseCropIfMissing(mysuru, veg, "Green Chilli", "Guntur Sannam",
+                new BigDecimal("320"), "kg", new BigDecimal("54"), LocalDate.now().minusDays(1), "CONVENTIONAL",
+                "Sharp, glossy green chillies sorted to remove blemishes.",
+                "https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Crate", new BigDecimal("5"), 8, null);
+
+        saveShowcaseCropIfMissing(kolar, fruit, "Alphonso Mango", "Srinivaspur GI",
+                new BigDecimal("550"), "kg", new BigDecimal("195"), LocalDate.now().minusDays(1), "ORGANIC",
+                "Carbide-free tree-ripened mangoes from Karnataka's famed Srinivaspur belt.",
+                "https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&w=900&q=80",
+                "Export", "Box", new BigDecimal("5"), 9, null);
+
+        saveShowcaseCropIfMissing(mysuru, fruit, "Nanjangud Banana", "Rasabale GI",
+                new BigDecimal("900"), "kg", new BigDecimal("44"), LocalDate.now().minusDays(1), "ORGANIC",
+                "Aromatic GI-tagged Nanjangud Rasabale bananas harvested at optimal starch maturity.",
+                "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=900&q=80",
+                "Export", "Crate", new BigDecimal("10"), 7, null);
+
+        saveShowcaseCropIfMissing(tumakuru, fruit, "Tender Coconut", "Tiptur Tall",
+                new BigDecimal("1500"), "piece", new BigDecimal("34"), LocalDate.now(), "ORGANIC",
+                "Sweet high-volume water coconuts directly from Tiptur orchard groves.",
+                "https://images.unsplash.com/photo-1589606663923-283bbd309229?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Bulk Loose", new BigDecimal("25"), 18, null);
+
+        saveShowcaseCropIfMissing(chikkaballapur, fruit, "Blue Grapes", "Bangalore Blue",
+                new BigDecimal("360"), "kg", new BigDecimal("72"), LocalDate.now().minusDays(1), "CONVENTIONAL",
+                "Rich purple seeded grapes from Chikkaballapur vineyards, hand-clipped in clusters.",
+                "https://images.unsplash.com/photo-1537640538966-79f369143f8f?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Box", new BigDecimal("5"), 6, null);
+
+        saveShowcaseCropIfMissing(mandya, grain, "Ragi (Finger Millet)", "GPU-28",
+                new BigDecimal("1800"), "kg", new BigDecimal("42"), LocalDate.now().minusDays(5), "ORGANIC",
+                "Stone-cleaned calcium-rich finger millet dried naturally under Mandya sun.",
+                "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Jute Sack", new BigDecimal("10"), 180, new BigDecimal("11.2"));
+
+        saveShowcaseCropIfMissing(mandya, grain, "Sona Masoori Paddy", "BPT-5204",
+                new BigDecimal("35"), "quintal", new BigDecimal("2450"), LocalDate.now().minusDays(6), "CONVENTIONAL",
+                "Low-starch Cauvery-basin paddy ready for custom milling.",
+                "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Jute Sack", new BigDecimal("1"), 240, new BigDecimal("12.8"));
+
+        saveShowcaseCropIfMissing(haveri, grain, "Maize", "Hybrid Yellow",
+                new BigDecimal("28"), "quintal", new BigDecimal("2180"), LocalDate.now().minusDays(4), "CONVENTIONAL",
+                "Bright moisture-checked dry maize kernels suitable for food and poultry feed.",
+                "https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=900&q=80",
+                "Grade B", "Jute Sack", new BigDecimal("1"), 180, new BigDecimal("13.0"));
+
+        saveShowcaseCropIfMissing(kalaburagi, pulse, "Toor Dal (Red Gram)", "TS-3R GI",
+                new BigDecimal("1100"), "kg", new BigDecimal("128"), LocalDate.now().minusDays(3), "ORGANIC",
+                "Unpolished Kalaburagi GI red gram with high protein and rich earthy aroma.",
+                "https://images.unsplash.com/photo-1585996746273-77a91f48e1a9?auto=format&fit=crop&w=900&q=80",
+                "Export", "Jute Sack", new BigDecimal("10"), 240, new BigDecimal("10.5"));
+
+        saveShowcaseCropIfMissing(kalaburagi, pulse, "Bengal Gram", "JG-11 Desi",
+                new BigDecimal("950"), "kg", new BigDecimal("74"), LocalDate.now().minusDays(4), "CONVENTIONAL",
+                "Uniform bold chana grown in black cotton soils of Sedam.",
+                "https://images.unsplash.com/photo-1515543904379-3d757abe72e0?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Jute Sack", new BigDecimal("10"), 210, new BigDecimal("11.0"));
+
+        saveShowcaseCropIfMissing(haveri, spice, "Byadgi Red Chilli", "Kaddi Stemless GI",
+                new BigDecimal("420"), "kg", new BigDecimal("310"), LocalDate.now().minusDays(3), "ORGANIC",
+                "Deep crimson low-pungency GI Byadgi chillies prized for natural color and flavor.",
+                "https://images.unsplash.com/photo-1583119022894-919a68a3d0e3?auto=format&fit=crop&w=900&q=80",
+                "Export", "Box", new BigDecimal("2"), 150, new BigDecimal("9.2"));
+
+        saveShowcaseCropIfMissing(hassan, spice, "Fresh Ginger", "Himachal Local",
+                new BigDecimal("540"), "kg", new BigDecimal("96"), LocalDate.now().minusDays(2), "ORGANIC",
+                "Plump, aromatic washed ginger rhizomes harvested from Malnad transition belt.",
+                "https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Crate", new BigDecimal("5"), 28, new BigDecimal("80.0"));
+
+        saveShowcaseCropIfMissing(dharwad, oil, "Sunflower Seeds", "KBSH-44",
+                new BigDecimal("780"), "kg", new BigDecimal("64"), LocalDate.now().minusDays(5), "CONVENTIONAL",
+                "Clean, high-oil black-striped sunflower seeds sorted for cold-press mills.",
+                "https://images.unsplash.com/photo-1470509037663-253afd7f0f51?auto=format&fit=crop&w=900&q=80",
+                "Grade A", "Jute Sack", new BigDecimal("10"), 150, new BigDecimal("8.5"));
+    }
+
+    private void saveShowcaseCropIfMissing(
+            Farmer farmer, CropCategory cat, String name, String variety,
+            BigDecimal qty, String unit, BigDecimal price, LocalDate harvestDate,
+            String cultivationType, String desc, String imageUrl,
+            String qualityGrade, String packagingType, BigDecimal minOrderQty,
+            Integer shelfLifeDays, BigDecimal moisturePercent
+    ) {
+        boolean exists = listingRepository.findByStatusOrderByCreatedAtDesc("AVAILABLE").stream()
+                .anyMatch(c -> c.getCropName().equalsIgnoreCase(name)
+                        && c.getVariety() != null && c.getVariety().equalsIgnoreCase(variety)
+                        && c.getFarmer().getId().equals(farmer.getId()));
+        if (exists) return;
+
+        CropListing c = saveCrop(farmer, cat, name, variety, qty, unit, price, harvestDate, cultivationType, desc, imageUrl);
+        c.setQualityGrade(qualityGrade);
+        c.setPackagingType(packagingType);
+        c.setMinOrderQty(minOrderQty);
+        c.setShelfLifeDays(shelfLifeDays);
+        c.setMoisturePercent(moisturePercent);
+        c.setDemoListing(true);
+        listingRepository.save(c);
     }
 
     private Farmer createFarmerIfMissing(

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
+import { REGION_CONFIG } from '../config/regionConfig';
 import { cropService } from '../shared/services/cropService';
 import { customerService } from '../shared/services/customerService';
 import { useAuth } from '../shared/hooks/useAuth';
@@ -13,7 +14,7 @@ import ErrorMessage from '../shared/components/ErrorMessage';
 
 const INITIAL_FILTERS = {
   category: 'All',
-  state: '',
+  state: REGION_CONFIG.state,
   district: '',
   minPrice: '',
   maxPrice: '',
@@ -32,7 +33,8 @@ export default function MarketplacePage({ showToast }) {
   const [query, setQuery] = useState(searchParams.get('query') || '');
   const [filters, setFilters] = useState({
     ...INITIAL_FILTERS,
-    state: searchParams.get('state') || '',
+    category: searchParams.get('category') || 'All',
+    state: searchParams.get('state') || REGION_CONFIG.state,
   });
   const [coords, setCoords] = useState(null);
 
@@ -42,12 +44,13 @@ export default function MarketplacePage({ showToast }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Sync if Voice Assistant updates URL searchParams while already on /marketplace
   useEffect(() => {
     const qParam = searchParams.get('query');
     const stParam = searchParams.get('state');
+    const catParam = searchParams.get('category');
     if (qParam !== null) setQuery(qParam);
     if (stParam !== null) setFilters((prev) => ({ ...prev, state: stParam }));
+    if (catParam !== null) setFilters((prev) => ({ ...prev, category: catParam }));
   }, [searchParams]);
 
   useEffect(() => {
@@ -59,7 +62,8 @@ export default function MarketplacePage({ showToast }) {
       setFavouriteIds([]);
       return;
     }
-    customerService.getFavourites()
+    customerService
+      .getFavourites()
       .then((res) => setFavouriteIds((res.data || []).map((c) => c.id)))
       .catch(() => {});
   }, [isCustomer]);
@@ -136,19 +140,28 @@ export default function MarketplacePage({ showToast }) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <span className="text-xs font-extrabold uppercase tracking-wider text-agri-700">Direct Farm-Gate Produce</span>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900">Crop Marketplace</h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Search, filter by state/district/distance, compare prices, and contact farmers directly.
+      <div className="relative overflow-hidden bg-gradient-to-br from-agri-950 via-agri-900 to-agri-700 text-ivory rounded-[2rem] p-6 sm:p-8 shadow-editorial flex flex-col md:flex-row md:items-end justify-between gap-5">
+        <div className="bg-grid-pattern absolute inset-0 opacity-35 pointer-events-none" />
+        <div className="absolute -top-16 -right-12 w-56 h-56 bg-gold-400/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/20 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+            Direct Farm-Gate Marketplace
+          </span>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-ivory tracking-tight">
+            Fresh Karnataka Harvests
+          </h1>
+          <p className="text-sm text-sage-200">
+            {loading
+              ? 'Loading live crop listings...'
+              : `${crops.length} harvest${crops.length === 1 ? '' : 's'} available directly from Karnataka growers`}
           </p>
         </div>
         <SearchBar
           value={query}
           onChange={setQuery}
           onSubmit={fetchCrops}
-          className="w-full md:w-96"
+          className="relative w-full md:w-[400px]"
         />
       </div>
 
@@ -166,20 +179,20 @@ export default function MarketplacePage({ showToast }) {
       {loading ? (
         <LoadingSpinner label="Searching fresh harvests..." />
       ) : crops.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-14 text-center space-y-3">
-          <Sparkles className="w-10 h-10 text-slate-300 mx-auto" />
-          <h3 className="text-lg font-extrabold text-slate-800">No crops matched your filters</h3>
-          <p className="text-xs text-slate-500">Try clearing the state/price filters or search for another crop.</p>
+        <div className="bg-white rounded-2xl border border-line p-14 text-center space-y-3 shadow-card">
+          <Sparkles className="w-9 h-9 text-gold-400 mx-auto" />
+          <h3 className="font-display text-xl font-semibold text-charcoal">No harvests match these filters</h3>
+          <p className="text-sm text-sage-500">Try clearing the state, district, or price filters to view more crops.</p>
           <button
             type="button"
             onClick={handleReset}
-            className="bg-agri-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm"
+            className="bg-agri-900 hover:bg-agri-800 text-ivory font-semibold px-6 py-2.5 rounded-full text-sm transition-colors"
           >
             Reset Filters
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {crops.map((crop) => (
             <CropCard
               key={crop.id}

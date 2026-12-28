@@ -235,3 +235,18 @@ CREATE TABLE IF NOT EXISTS voice_command_logs (
     CONSTRAINT fk_voice_logs_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_voice_logs_user (user_id)
 ) ENGINE=InnoDB;
+
+-- 15. Multilingual AI voice assistant conversation history
+CREATE TABLE IF NOT EXISTS assistant_conversations (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NULL,
+    conversation_id VARCHAR(64) NOT NULL,
+    message TEXT NOT NULL,
+    response TEXT NOT NULL,
+    language VARCHAR(16) NOT NULL,
+    action VARCHAR(64) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_assistant_conv_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_assistant_conv_id (conversation_id, created_at),
+    INDEX idx_assistant_conv_user (user_id, created_at)
+) ENGINE=InnoDB;

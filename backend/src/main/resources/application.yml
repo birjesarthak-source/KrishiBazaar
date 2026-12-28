@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8081}
+  port: ${PORT:${SERVER_PORT:8081}}
 
 spring:
   application:
@@ -36,3 +36,7 @@ app:
   mandi:
     datagov-api-key: ${DATAGOV_API_KEY:}
     resource-id: 9ef84268-d588-465a-a308-a864a43d0070
+  region:
+    default-state: ${DEFAULT_REGION_STATE:Karnataka}
+    default-district: ${DEFAULT_REGION_DISTRICT:Kolar}
+    strict-scope: ${REGION_STRICT_SCOPE:true}

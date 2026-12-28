@@ -141,25 +141,26 @@ export default function AddCropPage({ showToast }) {
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="text-xs font-bold text-slate-600 hover:text-agri-700 flex items-center gap-1"
+        className="text-xs font-semibold text-sage-600 hover:text-agri-900 inline-flex items-center gap-1.5 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" /> Back
       </button>
 
-      <div className="bg-white rounded-3xl border border-slate-200 p-7 shadow-xl space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-agri-100 text-agri-700 flex items-center justify-center">
+      <div className="bg-white rounded-3xl border border-line overflow-hidden shadow-editorial">
+        <div className="relative bg-gradient-to-br from-agri-950 via-agri-900 to-agri-700 text-ivory px-7 py-6 flex items-center gap-3.5">
+          <div className="bg-grid-pattern absolute inset-0 opacity-30 pointer-events-none" />
+          <div className="relative w-11 h-11 rounded-2xl bg-white/15 border border-white/20 text-gold-300 flex items-center justify-center shrink-0">
             <Sprout className="w-6 h-6" />
           </div>
-          <div>
-            <h1 className="text-2xl font-black text-slate-900">
-              {isEdit ? 'Edit Crop Listing' : 'Add New Crop Listing'}
+          <div className="relative">
+            <h1 className="font-display text-2xl font-semibold text-ivory">
+              {isEdit ? 'Edit Crop Listing' : 'Publish New Harvest'}
             </h1>
-            <p className="text-xs text-slate-500">Provide harvest, pricing, media, and pickup details</p>
+            <p className="text-xs text-sage-200">Provide harvest, pricing, media, and pickup details</p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="p-7 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Crop Name *</label>
@@ -303,12 +304,12 @@ export default function AddCropPage({ showToast }) {
           </div>
 
           {/* Media Section */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-            <div className="text-xs font-extrabold text-slate-800">Crop Photographs & Video</div>
+          <div className="bg-cream border border-line rounded-2xl p-4 space-y-3">
+            <div className="text-xs font-bold text-agri-900">Crop Photographs &amp; Video</div>
             {!isEdit && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="cursor-pointer bg-white border border-dashed border-slate-300 rounded-xl p-3 text-xs font-semibold text-slate-700 flex items-center gap-2">
-                  <Upload className="w-4 h-4 text-agri-600" />
+                <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
+                  <Upload className="w-4 h-4 text-agri-700" />
                   <span>{imageFiles.length ? `${imageFiles.length} image(s) selected` : 'Upload Crop Photos (multiple)'}</span>
                   <input
                     type="file"
@@ -318,8 +319,8 @@ export default function AddCropPage({ showToast }) {
                     className="hidden"
                   />
                 </label>
-                <label className="cursor-pointer bg-white border border-dashed border-slate-300 rounded-xl p-3 text-xs font-semibold text-slate-700 flex items-center gap-2">
-                  <Upload className="w-4 h-4 text-agri-600" />
+                <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
+                  <Upload className="w-4 h-4 text-agri-700" />
                   <span>{videoFile ? videoFile.name : 'Upload Crop Video (MP4/WEBM)'}</span>
                   <input
                     type="file"
@@ -336,29 +337,29 @@ export default function AddCropPage({ showToast }) {
                 placeholder="Or paste Image URL (https://...)"
                 value={form.imageUrlText}
                 onChange={(e) => setForm({ ...form, imageUrlText: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
               />
               <input
                 type="text"
                 placeholder="Or paste Video URL (optional)"
                 value={form.videoUrl}
                 onChange={(e) => setForm({ ...form, videoUrl: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
               />
             </div>
           </div>
 
           {/* Farm GPS */}
-          <div className="bg-agri-50/70 border border-agri-200 rounded-2xl p-4 space-y-2.5">
+          <div className="bg-agri-50 border border-agri-200 rounded-2xl p-4 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-agri-900">Crop Location Coordinates (Optional)</span>
+              <span className="text-xs font-bold text-agri-900">Crop Location Coordinates (Optional)</span>
               <button
                 type="button"
                 onClick={handleGps}
                 disabled={locating}
-                className="bg-agri-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1"
+                className="bg-agri-900 hover:bg-agri-800 text-ivory text-xs font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1 transition-colors"
               >
-                <MapPin className="w-3.5 h-3.5" /> {locating ? 'Locating...' : 'Detect GPS'}
+                <MapPin className="w-3.5 h-3.5 text-gold-300" /> {locating ? 'Locating...' : 'Detect GPS'}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -368,7 +369,7 @@ export default function AddCropPage({ showToast }) {
                 placeholder="Latitude"
                 value={form.latitude}
                 onChange={(e) => setForm({ ...form, latitude: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
               />
               <input
                 type="number"
@@ -376,7 +377,7 @@ export default function AddCropPage({ showToast }) {
                 placeholder="Longitude"
                 value={form.longitude}
                 onChange={(e) => setForm({ ...form, longitude: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
               />
             </div>
           </div>
@@ -384,7 +385,7 @@ export default function AddCropPage({ showToast }) {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full bg-agri-600 hover:bg-agri-700 disabled:bg-slate-300 text-white font-bold py-3.5 rounded-xl shadow-lg text-sm"
+            className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-editorial text-sm transition-colors"
           >
             {submitting ? 'Saving...' : isEdit ? 'Update Crop Listing' : 'Publish Crop Listing'}
           </button>
