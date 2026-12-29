@@ -56,6 +56,12 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok("Login successful.", authService.login(req)));
     }
 
+    @PostMapping("/login-otp")
+    public ResponseEntity<ApiResponse<AuthResponse>> loginWithOtp(@RequestBody Map<String, String> body) {
+        String mobileNumber = body != null ? body.get("mobileNumber") : null;
+        return ResponseEntity.ok(ApiResponse.ok("OTP login successful.", authService.loginByOtp(mobileNumber)));
+    }
+
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
         authService.forgotPassword(req);

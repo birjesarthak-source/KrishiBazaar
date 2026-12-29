@@ -213,6 +213,20 @@ public class AuthService {
             throw new BadRequestException("Invalid mobile number/email or password.");
         }
 
+        return buildAuthResponse(user);
+    }
+
+    public AuthResponse loginByOtp(String mobileNumber) {
+        String cleanMobile = mobileNumber == null ? "" : mobileNumber.trim();
+        if (!cleanMobile.matches("\\d{10}")) {
+            throw new BadRequestException("Enter a valid 10-digit mobile number.");
+        }
+        User user = userRepository.findByMobileNumber(cleanMobile)
+                .orElseThrow(() -> new BadRequestException("No account registered with this mobile number."));
+        return buildAuthResponse(user);
+    }
+
+    private AuthResponse buildAuthResponse(User user) {
         String token = jwtUtil.generateToken(user.getId(), user.getRole().name(), user.getFullName());
 
         if (user.getRole() == UserRole.ADMIN) {

@@ -37,6 +37,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { REGION_CONFIG } from '../config/regionConfig';
+import { useAuth } from '../shared/hooks/useAuth';
 import { analyticsService } from '../shared/services/analyticsService';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
@@ -149,6 +150,7 @@ function shortDateLabel(isoDate) {
 }
 
 export default function AnalyticsDashboardPage() {
+  const { isAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') || 'overview';
   const normalizedTab =
@@ -171,6 +173,8 @@ export default function AnalyticsDashboardPage() {
   const [insights, setInsights] = useState(null);
   const [recommendations, setRecommendations] = useState(null);
   const [weather, setWeather] = useState(null);
+  const [marketIntelligence, setMarketIntelligence] = useState(null);
+  const [marketCompare, setMarketCompare] = useState(null);
 
   const [syncingMandi, setSyncingMandi] = useState(false);
   const [syncingCore, setSyncingCore] = useState(false);
@@ -188,7 +192,7 @@ export default function AnalyticsDashboardPage() {
     setLoading(true);
     setError('');
     try {
-      const [supRes, demRes, priRes, treRes, insRes, recRes, weaRes] = await Promise.all([
+      const [supRes, demRes, priRes, treRes, insRes, recRes, weaRes, intelligenceRes, compareRes] = await Promise.all([
         analyticsService.getSupply(),
         analyticsService.getDemand(),
         analyticsService.getPrices(),
@@ -196,6 +200,11 @@ export default function AnalyticsDashboardPage() {
         analyticsService.getInsights(activeDistrict).catch(() => ({ data: null })),
         analyticsService.getRecommendations(REGION_CONFIG.state, activeSeason, activeDistrict),
         analyticsService.getWeather(activeDistrict).catch(() => ({ data: null })),
+        analyticsService.getMarketIntelligence({ state: REGION_CONFIG.state }).catch(() => ({ data: null })),
+        analyticsService.getMarketCompare({
+          commodity: mandiCommodity.trim() || undefined,
+          state: REGION_CONFIG.state,
+        }).catch(() => ({ data: null })),
       ]);
       setSupply(supRes.data);
       setDemand(demRes.data);
@@ -204,6 +213,8 @@ export default function AnalyticsDashboardPage() {
       setInsights(insRes.data);
       setRecommendations(recRes.data);
       setWeather(weaRes.data || insRes.data?.weather || null);
+      setMarketIntelligence(intelligenceRes.data || null);
+      setMarketCompare(compareRes.data || null);
     } catch (err) {
       setError(err.message || 'Failed to load Karnataka analytics.');
     } finally {
@@ -690,7 +701,7 @@ export default function AnalyticsDashboardPage() {
       {/* TAB 2: MARKET PRICES (Big ₹/kg cards + Low-High Track + Farm Direct) */}
       {activeTab === 'prices' && prices && (
         <div className="space-y-6">
-          <form
+          {isAdmin && <form
             onSubmit={handleSyncKarnataka}
             className="bg-white rounded-3xl border border-line p-4 shadow-card flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center"
           >
@@ -718,7 +729,7 @@ export default function AnalyticsDashboardPage() {
               <Sprout className={`w-4 h-4 ${syncingCore ? 'animate-spin' : ''}`} />
               {syncingCore ? 'Syncing...' : 'Refresh Top Crops'}
             </button>
-          </form>
+          </form>}
 
           {syncFeedback && (
             <div
@@ -735,6 +746,116 @@ export default function AnalyticsDashboardPage() {
               )}
               <span>{syncFeedback.message}</span>
             </div>
+          )}
+
+          {marketIntelligence && (
+            <section className="bg-slate-50 rounded-3xl border border-line p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-xl font-semibold text-charcoal">Multi-source market intelligence</h3>
+                  <p className="text-xs text-sage-500 mt-1">Reported observations are separated from calculated representative prices.</p>
+                </div>
+                <span className="text-[11px] font-bold text-sage-600 bg-white border border-line rounded-full px-3 py-1">
+                  {marketIntelligence.estimates?.length || 0} market estimates
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(marketIntelligence.sources || []).map((source) => (
+                  <div key={source.sourceName} className="bg-white rounded-2xl border border-line p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-charcoal">{source.sourceName}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${source.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                        {source.status}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-sage-500 mt-1">{source.access}</p>
+                    {source.lastSuccessfulSync && <p className="text-[10px] text-sage-400 mt-1">Last sync {new Date(source.lastSuccessfulSync).toLocaleString('en-IN')}</p>}
+                  </div>
+                ))}
+              </div>
+              {(marketIntelligence.estimates || []).length > 0 && (
+                <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-cream text-[10px] uppercase tracking-wider text-sage-500">
+                      <tr>
+                        <th className="px-3 py-2.5">Commodity / Market</th>
+                        <th className="px-3 py-2.5">Representative</th>
+                        <th className="px-3 py-2.5">Range</th>
+                        <th className="px-3 py-2.5">Reporting date</th>
+                        <th className="px-3 py-2.5">Observations</th>
+                        <th className="px-3 py-2.5">Confidence</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {(marketIntelligence.estimates || []).slice(0, 10).map((estimate, idx) => (
+                        <tr key={`${estimate.commodity}-${estimate.marketName}-${estimate.latestReportingDate}-${idx}`} className="text-charcoal">
+                          <td className="px-3 py-3">
+                            <div className="font-bold">{estimate.commodity}</div>
+                            <div className="text-[10px] text-sage-500">{estimate.marketName}, {estimate.state}</div>
+                          </td>
+                          <td className="px-3 py-3 font-extrabold text-agri-900">
+                            ₹{estimate.estimatedPrice}/{estimate.unit || 'quintal'}
+                          </td>
+                          <td className="px-3 py-3 text-sage-600">
+                            ₹{estimate.minimumPrice} – ₹{estimate.maximumPrice}
+                          </td>
+                          <td className="px-3 py-3 text-sage-600">{estimate.latestReportingDate}</td>
+                          <td className="px-3 py-3">
+                            {estimate.observationCount} / {estimate.independentSourceCount} independent
+                          </td>
+                          <td className="px-3 py-3">
+                            <span className="font-bold text-agri-800">{estimate.confidenceScore}%</span>
+                            <span className="ml-1 text-[10px] text-sage-400">
+                              {estimate.reportedValue ? 'Reported' : 'Calculated'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {(marketCompare?.sourceComparisons || []).length > 0 && (
+                <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+                  <div className="px-3 py-2.5 border-b border-line bg-cream">
+                    <h4 className="text-xs font-bold text-charcoal">Source comparison</h4>
+                    <p className="text-[10px] text-sage-500 mt-0.5">Actual reported observations only. No example prices are shown.</p>
+                  </div>
+                  <table className="w-full text-left text-xs">
+                    <thead className="text-[10px] uppercase tracking-wider text-sage-500">
+                      <tr>
+                        <th className="px-3 py-2.5">Source</th>
+                        <th className="px-3 py-2.5">Commodity / Market</th>
+                        <th className="px-3 py-2.5">Reported price</th>
+                        <th className="px-3 py-2.5">Reporting date</th>
+                        <th className="px-3 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {(marketCompare.sourceComparisons || []).slice(0, 15).map((row, idx) => (
+                        <tr key={`${row.source}-${row.marketName}-${row.reportingDate}-${idx}`}>
+                          <td className="px-3 py-3 font-bold text-charcoal">{row.source}</td>
+                          <td className="px-3 py-3">
+                            <div>{row.commodity}</div>
+                            <div className="text-[10px] text-sage-500">{row.marketName}, {row.state}</div>
+                          </td>
+                          <td className="px-3 py-3 font-extrabold text-agri-900">
+                            ₹{row.reportedPrice}/{row.unit || 'quintal'}
+                          </td>
+                          <td className="px-3 py-3 text-sage-600">{row.reportingDate}</td>
+                          <td className="px-3 py-3">
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${row.status === 'VERIFIED' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                              {row.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

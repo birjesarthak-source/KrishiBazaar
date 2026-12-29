@@ -64,7 +64,10 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/analytics/sync-mandi", "/api/analytics/sync-core").hasRole("ADMIN")
                         .requestMatchers("/api/analytics/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/market/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/market/prices/sync").hasRole("ADMIN")
                         .requestMatchers("/api/voice/**").permitAll()
                         .requestMatchers("/api/assistant/command").permitAll()
                         .requestMatchers("/api/assistant/history").authenticated()

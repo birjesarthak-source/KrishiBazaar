@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.List;
 
 /**
  * REST controller for Karnataka-focused Crop Supply, Demand, Market Prices,
@@ -18,15 +19,18 @@ public class AnalyticsController {
     private final AnalyticsService analyticsService;
     private final DataGovMandiService dataGovMandiService;
     private final WeatherAdvisoryService weatherAdvisoryService;
+    private final MarketPriceIntelligenceService marketPriceIntelligenceService;
 
     public AnalyticsController(
             AnalyticsService analyticsService,
             DataGovMandiService dataGovMandiService,
-            WeatherAdvisoryService weatherAdvisoryService
+            WeatherAdvisoryService weatherAdvisoryService,
+            MarketPriceIntelligenceService marketPriceIntelligenceService
     ) {
         this.analyticsService = analyticsService;
         this.dataGovMandiService = dataGovMandiService;
         this.weatherAdvisoryService = weatherAdvisoryService;
+        this.marketPriceIntelligenceService = marketPriceIntelligenceService;
     }
 
     @GetMapping("/supply")
@@ -111,5 +115,77 @@ public class AnalyticsController {
         String state = req != null ? req.getState() : null;
         var res = dataGovMandiService.syncCoreCommodities(state);
         return ResponseEntity.ok(ApiResponse.ok((String) res.get("message"), res));
+    }
+
+    @GetMapping("/market/prices")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> marketPrices(
+            @RequestParam(required = false) String commodity,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String market) {
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("estimates", marketPriceIntelligenceService.getEstimates(commodity, state, market));
+        result.put("sources", marketPriceIntelligenceService.getSources());
+        result.put("disclaimer", "Reported observations and calculated representative prices are labelled separately.");
+        return ResponseEntity.ok(ApiResponse.ok(result));
+    }
+
+    @GetMapping("/market/prices/compare")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> comparePrices(
+            @RequestParam(required = false) String commodity,
+            @RequestParam(required = false) String state) {
+        return ResponseEntity.ok(ApiResponse.ok(marketPriceIntelligenceService.compare(commodity, state)));
+    }
+
+    @GetMapping("/market/prices/estimates")
+    public ResponseEntity<ApiResponse<java.util.List<Map<String, Object>>>> estimates(
+            @RequestParam(required = false) String commodity,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String market) {
+        return ResponseEntity.ok(ApiResponse.ok(marketPriceIntelligenceService.getEstimates(commodity, state, market)));
+    }
+
+    @GetMapping("/market/prices/history")
+    public ResponseEntity<ApiResponse<java.util.List<Map<String, Object>>>> history(
+            @RequestParam String commodity,
+            @RequestParam(required = false) String market) {
+        return ResponseEntity.ok(ApiResponse.ok(marketPriceIntelligenceService.getHistory(commodity, market)));
+    }
+
+    @GetMapping("/market/prices/sources")
+    public ResponseEntity<ApiResponse<java.util.List<Map<String, Object>>>> sources() {
+        return ResponseEntity.ok(ApiResponse.ok(marketPriceIntelligenceService.getSources()));
+    }
+
+    @GetMapping("/market/prices/predictions")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> predictions(
+            @RequestParam String commodity,
+            @RequestParam(required = false) String market,
+            @RequestParam(defaultValue = "7") int horizonDays) {
+        if (horizonDays != 7 && horizonDays != 30) {
+            throw new IllegalArgumentException("horizonDays must be 7 or 30");
+        }
+        return ResponseEntity.ok(ApiResponse.ok(marketPriceIntelligenceService.getPrediction(commodity, market, horizonDays)));
+    }
+
+    @PostMapping("/market/prices/sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> syncMarketPrices(
+            @RequestBody(required = false) SyncMandiRequest req) {
+        String commodity = req != null ? req.getCommodity() : null;
+        String state = req != null ? req.getState() : null;
+        List<Map<String, Object>> providerResults = marketPriceIntelligenceService.syncAllProviders(commodity, state);
+        Map<String, Object> sync = new java.util.LinkedHashMap<>();
+        sync.put("providerResults", providerResults);
+        sync.put("message", "Provider sync completed. Check providerResults for individual source status.");
+        Map<String, Object> agmarknet = providerResults.stream()
+                .filter(r -> "AGMARKNET".equals(r.get("source")))
+                .findFirst().orElse(Map.of());
+        sync.put("agmarknet", agmarknet);
+        if (Boolean.TRUE.equals(agmarknet.get("success"))) {
+            marketPriceIntelligenceService.markAgmarknetSync();
+        }
+        int estimates = marketPriceIntelligenceService.persistEstimates(commodity, state);
+        sync.put("estimatesPersisted", estimates);
+        sync.put("providerStatus", marketPriceIntelligenceService.getSources());
+        return ResponseEntity.ok(ApiResponse.ok((String) sync.get("message"), sync));
     }
 }

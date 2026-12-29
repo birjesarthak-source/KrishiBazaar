@@ -64,6 +64,7 @@ public class DataGovMandiService {
     );
 
     private final MarketPriceRepository marketPriceRepository;
+    private final PriceSourceRepository priceSourceRepository;
     private final RestClient restClient;
     private final String configuredApiKey;
     private final String resourceId;
@@ -71,11 +72,13 @@ public class DataGovMandiService {
 
     public DataGovMandiService(
             MarketPriceRepository marketPriceRepository,
+            PriceSourceRepository priceSourceRepository,
             @Value("${app.mandi.datagov-api-key:}") String configuredApiKey,
             @Value("${app.mandi.resource-id:9ef84268-d588-465a-a308-a864a43d0070}") String resourceId,
             @Value("${app.region.default-state:Karnataka}") String defaultState
     ) {
         this.marketPriceRepository = marketPriceRepository;
+        this.priceSourceRepository = priceSourceRepository;
         this.restClient = RestClient.create();
         this.configuredApiKey = configuredApiKey == null ? "" : configuredApiKey.trim();
         this.resourceId = resourceId;
@@ -288,6 +291,8 @@ public class DataGovMandiService {
             LocalDate arrivalDate = parseDate(rec.path("arrival_date").asText(""));
             String key = buildKey(cropName, marketName, arrivalDate);
             MarketPrice mp = existingByKey.computeIfAbsent(key, k -> new MarketPrice());
+            PriceSource source = priceSourceRepository.findBySourceNameIgnoreCase("AGMARKNET")
+                    .orElseGet(() -> priceSourceRepository.save(new PriceSource("AGMARKNET", "OFFICIAL_API", "ACTIVE")));
 
             mp.setCropName(cropName);
             mp.setMarketName(marketName);
@@ -300,6 +305,9 @@ public class DataGovMandiService {
             mp.setDataSource(OFFICIAL_SOURCE);
             mp.setDemoData(false);
             mp.setLastUpdated(Instant.now());
+            mp.setRetrievedAt(Instant.now());
+            mp.setSourceRecordId(key);
+            mp.setSourceId(source.getId());
             toSave.add(mp);
             distinctMarkets.add(marketName);
         }

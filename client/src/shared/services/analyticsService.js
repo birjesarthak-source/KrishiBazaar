@@ -24,4 +24,10 @@ export const analyticsService = {
   getMandiStatus: () => api.get('/api/analytics/mandi-status'),
   syncLiveMandi: (payload) => api.post('/api/analytics/sync-mandi', payload || {}),
   syncCoreMandi: (payload) => api.post('/api/analytics/sync-core', payload || {}),
+  getMarketIntelligence: (params) => api.get('/api/analytics/market/prices', { params }),
+  getMarketCompare: (params) => api.get('/api/analytics/market/prices/compare', { params }),
+  getMarketEstimates: (params) => api.get('/api/analytics/market/prices/estimates', { params }),
+  getMarketSources: () => api.get('/api/analytics/market/prices/sources'),
+  getMarketHistory: (params) => api.get('/api/analytics/market/prices/history', { params }),
+  getMarketPrediction: (params) => api.get('/api/analytics/market/prices/predictions', { params }),
 };

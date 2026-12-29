@@ -20,6 +20,12 @@ public class MarketPrice {
     @Column(name = "crop_name", nullable = false, length = 120)
     private String cropName;
 
+    @Column(name = "variety", length = 120)
+    private String variety;
+
+    @Column(name = "district", length = 80)
+    private String district;
+
     @Column(name = "market_name", nullable = false, length = 120)
     private String marketName;
 
@@ -37,6 +43,18 @@ public class MarketPrice {
 
     @Column(nullable = false, length = 20)
     private String unit = "quintal";
+
+    @Column(name = "arrival_quantity", precision = 14, scale = 2)
+    private BigDecimal arrivalQuantity;
+
+    @Column(name = "source_record_id", length = 160)
+    private String sourceRecordId;
+
+    @Column(name = "source_id")
+    private Long sourceId;
+
+    @Column(name = "retrieved_at")
+    private Instant retrievedAt = Instant.now();
 
     @Column(name = "price_date", nullable = false)
     private LocalDate priceDate;
@@ -56,6 +74,12 @@ public class MarketPrice {
     public String getCropName() { return cropName; }
     public void setCropName(String cropName) { this.cropName = cropName; }
 
+    public String getVariety() { return variety; }
+    public void setVariety(String variety) { this.variety = variety; }
+
+    public String getDistrict() { return district; }
+    public void setDistrict(String district) { this.district = district; }
+
     public String getMarketName() { return marketName; }
     public void setMarketName(String marketName) { this.marketName = marketName; }
 
@@ -73,6 +97,18 @@ public class MarketPrice {
 
     public String getUnit() { return unit; }
     public void setUnit(String unit) { this.unit = unit; }
+
+    public BigDecimal getArrivalQuantity() { return arrivalQuantity; }
+    public void setArrivalQuantity(BigDecimal arrivalQuantity) { this.arrivalQuantity = arrivalQuantity; }
+
+    public String getSourceRecordId() { return sourceRecordId; }
+    public void setSourceRecordId(String sourceRecordId) { this.sourceRecordId = sourceRecordId; }
+
+    public Long getSourceId() { return sourceId; }
+    public void setSourceId(Long sourceId) { this.sourceId = sourceId; }
+
+    public Instant getRetrievedAt() { return retrievedAt; }
+    public void setRetrievedAt(Instant retrievedAt) { this.retrievedAt = retrievedAt; }
 
     public LocalDate getPriceDate() { return priceDate; }
     public void setPriceDate(LocalDate priceDate) { this.priceDate = priceDate; }
