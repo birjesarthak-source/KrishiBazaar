@@ -1,58 +1,42 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingBag } from 'lucide-react';
+import { ShoppingBag, Mail, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import {
-  isFirebaseTestOtpMode,
-  resetOtpSession,
-  sendTestOtp,
-  verifyTestOtp,
-} from '../../firebase/phoneOtp';
+  isSupabaseConfigured,
+  isValidEmail,
+  normalizeEmail,
+  sendRegistrationEmailOtp,
+  resendEmailOtp,
+  verifyEmailOtp,
+} from '../../supabase/supabaseClient';
+import EmailOtpVerification from './EmailOtpVerification';
 
 export default function CustomerRegisterPage({ showToast }) {
   const navigate = useNavigate();
   const { saveSession } = useAuth();
 
+  const [step, setStep] = useState('FORM'); // 'FORM' | 'OTP' | 'SUCCESS'
   const [form, setForm] = useState({
     fullName: '',
-    mobileNumber: '',
     email: '',
+    mobileNumber: '',
     password: '',
     confirmPassword: '',
     address: '',
     state: '',
     district: '',
   });
+
   const [submitting, setSubmitting] = useState(false);
 
-  // OTP states
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpVerified, setOtpVerified] = useState(false);
-  const [verifiedMobileNumber, setVerifiedMobileNumber] = useState('');
-  const [otpLoading, setOtpLoading] = useState(false);
-  const [demoOtpHint, setDemoOtpHint] = useState('');
-
-  const clearOtpState = () => {
-    setOtpSent(false);
-    setOtpVerified(false);
-    setVerifiedMobileNumber('');
-    setOtpCode('');
-    setDemoOtpHint('');
-  };
-
-  useEffect(() => {
-    return () => {
-      resetOtpSession();
-    };
-  }, []);
-
-  // Voice-assisted field population (never auto-submits)
+  // Voice-assisted field population
   useEffect(() => {
     const handler = (e) => {
       const { field, value } = e.detail || {};
       if (!field || !value) return;
+
       const map = {
         name: 'fullName',
         mobile: 'mobileNumber',
@@ -61,108 +45,106 @@ export default function CustomerRegisterPage({ showToast }) {
         district: 'district',
         address: 'address',
       };
+
       const targetKey = map[field];
       if (targetKey) {
         setForm((prev) => ({
           ...prev,
           [targetKey]:
             targetKey === 'mobileNumber'
-              ? String(value).replace(/\D/g, '').slice(0, 10)
+              ? value.replace(/\D/g, '').slice(0, 10)
               : value,
         }));
-        if (targetKey === 'mobileNumber') {
-          clearOtpState();
-          resetOtpSession();
-        }
       }
     };
+
     window.addEventListener('kb-voice-fill', handler);
     return () => window.removeEventListener('kb-voice-fill', handler);
   }, []);
 
-  const handleMobileChange = (value) => {
-    const mobile = value.replace(/\D/g, '').slice(0, 10);
-    setForm((prev) => ({ ...prev, mobileNumber: mobile }));
-    clearOtpState();
-    resetOtpSession();
-  };
-
-  const handleSendOtp = async () => {
-    if (!/^\d{10}$/.test(form.mobileNumber)) {
-      showToast('Enter a valid 10-digit mobile number.', 'error');
-      return;
-    }
-
-    setOtpLoading(true);
-    try {
-      const otpResult = await sendTestOtp(form.mobileNumber);
-      setOtpSent(true);
-      setOtpVerified(false);
-      setVerifiedMobileNumber('');
-      setOtpCode('');
-      if (otpResult?.mode === 'demo' && otpResult.demoCode) {
-        setDemoOtpHint(otpResult.demoCode);
-        showToast(
-          `Firebase SMS billing is not enabled. Demo OTP: ${otpResult.demoCode}`,
-          'success'
-        );
-      } else {
-        setDemoOtpHint('');
-        showToast(
-          isFirebaseTestOtpMode
-            ? 'Test OTP request successful. Enter your configured Firebase test code.'
-            : 'OTP sent! Enter the 6-digit verification code.',
-          'success'
-        );
-      }
-    } catch (err) {
-      showToast(err.message || 'Failed to request OTP.', 'error');
-    } finally {
-      setOtpLoading(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    if (!/^\d{6}$/.test(otpCode)) {
-      showToast('Enter the 6-digit OTP.', 'error');
-      return;
-    }
-
-    setOtpLoading(true);
-    try {
-      await verifyTestOtp(otpCode);
-      setOtpVerified(true);
-      setVerifiedMobileNumber(form.mobileNumber);
-      showToast('Mobile number verified successfully!', 'success');
-    } catch (err) {
-      showToast(err.message || 'OTP verification failed.', 'error');
-    } finally {
-      setOtpLoading(false);
-    }
-  };
-
-  const handleSubmit = async (e) => {
+  // Step 1 -> Step 2: Validate registration fields and send Supabase Email OTP
+  const handleSendOtpStep = async (e) => {
     e.preventDefault();
-    if (!otpVerified || verifiedMobileNumber !== form.mobileNumber) {
-      showToast('Please verify your mobile number using OTP first.', 'error');
+
+    const cleanEmail = normalizeEmail(form.email);
+    if (!isValidEmail(cleanEmail)) {
+      showToast('Please enter a valid email address.', 'error');
       return;
     }
+
+    if (form.mobileNumber && !/^[6-9]\d{9}$/.test(form.mobileNumber)) {
+      showToast('Enter a valid 10-digit Indian mobile number (or leave it blank).', 'error');
+      return;
+    }
+
     if (form.password !== form.confirmPassword) {
       showToast('Password and confirm password do not match.', 'error');
       return;
     }
+
+    if (!isSupabaseConfigured) {
+      showToast(
+        'Supabase Email OTP is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in client/.env.',
+        'error'
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const res = await authService.registerCustomer(form);
-      saveSession(res.data);
-      showToast('Customer account created! Welcome to KrishiBazaar.', 'success');
-      navigate('/marketplace');
+      await sendRegistrationEmailOtp(cleanEmail, {
+        fullName: form.fullName.trim(),
+        role: 'CUSTOMER',
+      });
+      setForm((prev) => ({ ...prev, email: cleanEmail }));
+      setStep('OTP');
+      showToast('6-digit verification code sent to your email address.', 'success');
     } catch (err) {
-      showToast(err.message || 'Registration failed.', 'error');
+      showToast(err.message || 'Failed to send verification code.', 'error');
     } finally {
       setSubmitting(false);
     }
   };
+
+  // Step 3 -> Step 4: Verify OTP via Supabase Auth, then sync Customer profile
+  const handleVerifyAndComplete = async (otpCode) => {
+    const authData = await verifyEmailOtp(form.email, otpCode);
+    const accessToken = authData.session.access_token;
+
+    const payload = {
+      ...form,
+      email: normalizeEmail(form.email),
+      mobileNumber: form.mobileNumber.trim() || '',
+    };
+
+    const res = await authService.syncSupabaseCustomer(payload, accessToken);
+    saveSession({ token: accessToken, user: res.data.user });
+
+    setStep('SUCCESS');
+    showToast('Email verified! Welcome to KrishiBazaar.', 'success');
+    setTimeout(() => {
+      navigate('/customer/dashboard', { replace: true });
+    }, 1200);
+  };
+
+  const handleResendOtp = async () => {
+    await resendEmailOtp(form.email, 'register');
+    showToast('A new 6-digit verification code has been sent.', 'info');
+  };
+
+  if (step === 'OTP' || step === 'SUCCESS') {
+    return (
+      <EmailOtpVerification
+        email={form.email}
+        onVerify={handleVerifyAndComplete}
+        onResend={handleResendOtp}
+        onBack={() => setStep('FORM')}
+        isSuccess={step === 'SUCCESS'}
+        successTitle="Email Verified!"
+        successSubtitle="Your customer account is ready. Redirecting to your dashboard..."
+      />
+    );
+  }
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-10">
@@ -173,14 +155,18 @@ export default function CustomerRegisterPage({ showToast }) {
           </div>
           <div>
             <h2 className="text-2xl font-black text-slate-900">Customer Registration</h2>
-            <p className="text-xs text-slate-500">Buy fresh produce directly from farmers across India</p>
+            <p className="text-xs text-slate-500">
+              Buy fresh produce directly from farmers with Email OTP verification
+            </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSendOtpStep} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Full Name *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Full Name *
+              </label>
               <input
                 type="text"
                 required
@@ -189,81 +175,47 @@ export default function CustomerRegisterPage({ showToast }) {
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
+
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mobile Number (10 digits) *</label>
-              <div className="flex gap-2">
-                <input
-                  type="tel"
-                  required
-                  maxLength={10}
-                  value={form.mobileNumber}
-                  onChange={(e) => handleMobileChange(e.target.value)}
-                  className="min-w-0 flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={handleSendOtp}
-                  disabled={otpLoading || otpVerified}
-                  className="shrink-0 bg-agri-600 hover:bg-agri-700 disabled:bg-slate-300 text-white text-xs font-bold px-3 rounded-xl"
-                >
-                  {otpLoading ? 'Please wait...' : otpSent ? 'Resend OTP' : 'Send OTP'}
-                </button>
-              </div>
-
-              {otpVerified && verifiedMobileNumber === form.mobileNumber && (
-                <p className="text-xs text-green-700 font-bold mt-2">
-                  ✓ Mobile number verified
-                </p>
-              )}
-
-              {otpSent && !otpVerified && (
-                <div className="mt-3 space-y-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Enter 6-digit OTP
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="Enter OTP"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      className="min-w-0 flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleVerifyOtp}
-                      disabled={otpLoading || otpCode.length !== 6}
-                      className="bg-green-600 hover:bg-green-700 disabled:bg-slate-300 text-white text-xs font-bold px-3 rounded-xl"
-                    >
-                      {otpLoading ? 'Checking...' : 'Verify OTP'}
-                    </button>
-                  </div>
-                  {demoOtpHint ? (
-                    <p className="text-[11px] text-amber-700 font-semibold">
-                      Demo mode (Firebase SMS billing not enabled): enter OTP {demoOtpHint}
-                    </p>
-                  ) : isFirebaseTestOtpMode ? (
-                    <p className="text-[11px] text-slate-500">
-                      Development demo: use the Firebase test verification code configured in your project.
-                    </p>
-                  ) : null}
-                </div>
-              )}
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Email *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Mobile Number (Optional)
+              </label>
               <input
-                type="email"
-                required
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                type="tel"
+                maxLength={10}
+                placeholder="10-digit number"
+                value={form.mobileNumber}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    mobileNumber: e.target.value.replace(/\D/g, '').slice(0, 10),
+                  })
+                }
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Email Address (OTP Verified) *
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  required
+                  placeholder="buyer@example.com"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-sm"
+                />
+              </div>
+            </div>
+
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Password *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Password *
+              </label>
               <input
                 type="password"
                 required
@@ -273,8 +225,11 @@ export default function CustomerRegisterPage({ showToast }) {
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
+
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Confirm Password *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Confirm Password *
+              </label>
               <input
                 type="password"
                 required
@@ -286,11 +241,10 @@ export default function CustomerRegisterPage({ showToast }) {
             </div>
           </div>
 
-          {/* Firebase reCAPTCHA container */}
-          <div id="recaptcha-container"></div>
-
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Delivery / Pickup Coordination Address *</label>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              Delivery / Pickup Coordination Address *
+            </label>
             <input
               type="text"
               required
@@ -302,7 +256,9 @@ export default function CustomerRegisterPage({ showToast }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">State *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                State *
+              </label>
               <input
                 type="text"
                 required
@@ -311,8 +267,11 @@ export default function CustomerRegisterPage({ showToast }) {
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
+
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">District *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                District *
+              </label>
               <input
                 type="text"
                 required
@@ -325,14 +284,17 @@ export default function CustomerRegisterPage({ showToast }) {
 
           <button
             type="submit"
-            disabled={submitting || !otpVerified || verifiedMobileNumber !== form.mobileNumber}
-            className="w-full bg-agri-600 hover:bg-agri-700 disabled:bg-slate-300 text-white font-bold py-3.5 rounded-xl shadow-lg text-sm"
+            disabled={submitting}
+            className="w-full bg-agri-600 hover:bg-agri-700 disabled:bg-slate-300 text-white font-bold py-3.5 rounded-xl shadow-lg text-sm inline-flex items-center justify-center gap-2"
           >
-            {submitting
-              ? 'Creating Account...'
-              : !otpVerified
-                ? 'Verify Mobile to Continue'
-                : 'Register as Customer'}
+            {submitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Sending Verification Code...
+              </>
+            ) : (
+              'Continue & Verify Email'
+            )}
           </button>
         </form>
 

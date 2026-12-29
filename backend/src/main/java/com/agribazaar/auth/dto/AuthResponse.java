@@ -14,6 +14,8 @@ public record AuthResponse(
             String role,
             String state,
             String district,
-            String verificationStatus
+            String verificationStatus,
+            boolean emailVerified,
+            String authProvider
     ) {}
 }
