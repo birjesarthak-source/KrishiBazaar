@@ -1,9 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, KeyRound, Sprout, ShoppingBag, ShieldCheck } from 'lucide-react';
+import { ArrowRight, KeyRound, Sprout, ShoppingBag, ShieldCheck, Smartphone } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import { KrishiMark } from '../components/KrishiLogo';
+import {
+  isFirebaseTestOtpMode,
+  resetOtpSession,
+  sendTestOtp,
+  verifyTestOtp,
+} from '../../firebase/phoneOtp';
 
 export default function LoginPage({ showToast }) {
   const [searchParams] = useSearchParams();
@@ -12,14 +18,45 @@ export default function LoginPage({ showToast }) {
   const navigate = useNavigate();
   const { saveSession } = useAuth();
 
+  const [loginMode, setLoginMode] = useState('PASSWORD'); // 'PASSWORD' | 'OTP'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // OTP sign-in states
+  const [otpMobile, setOtpMobile] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [demoOtpHint, setDemoOtpHint] = useState('');
 
   const [forgotMode, setForgotMode] = useState(false);
   const [resetMobile, setResetMobile] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
+  useEffect(() => {
+    return () => {
+      resetOtpSession();
+    };
+  }, []);
+
+  const redirectByRole = (user) => {
+    if (user.role === 'ADMIN') {
+      navigate('/admin/dashboard');
+    } else if (user.role === 'FARMER') {
+      navigate('/farmer/dashboard');
+    } else {
+      navigate('/customer/dashboard');
+    }
+  };
+
+  const clearOtpLoginState = () => {
+    setOtpSent(false);
+    setOtpCode('');
+    setDemoOtpHint('');
+    resetOtpSession();
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -28,15 +65,58 @@ export default function LoginPage({ showToast }) {
       const res = await authService.login(identifier.trim(), password);
       saveSession(res.data);
       showToast(`Welcome back, ${res.data.user.fullName}!`, 'success');
-      if (res.data.user.role === 'ADMIN') {
-        navigate('/admin/dashboard');
-      } else if (res.data.user.role === 'FARMER') {
-        navigate('/farmer/dashboard');
-      } else {
-        navigate('/customer/dashboard');
-      }
+      redirectByRole(res.data.user);
     } catch (err) {
       showToast(err.message || 'Login failed.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendLoginOtp = async () => {
+    if (!/^\d{10}$/.test(otpMobile)) {
+      showToast('Enter a valid 10-digit mobile number.', 'error');
+      return;
+    }
+    setOtpLoading(true);
+    try {
+      const otpResult = await sendTestOtp(otpMobile);
+      setOtpSent(true);
+      setOtpCode('');
+      if (otpResult?.mode === 'demo' && otpResult.demoCode) {
+        setDemoOtpHint(otpResult.demoCode);
+        showToast(`Demo OTP: ${otpResult.demoCode}`, 'success');
+      } else {
+        setDemoOtpHint('');
+        showToast(
+          isFirebaseTestOtpMode
+            ? 'Test OTP sent. Enter your configured Firebase test code.'
+            : 'OTP sent! Enter the 6-digit verification code.',
+          'success'
+        );
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to send OTP.', 'error');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleOtpLogin = async (e) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(otpCode)) {
+      showToast('Enter the 6-digit OTP.', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      await verifyTestOtp(otpCode);
+      const res = await authService.loginWithOtp(otpMobile);
+      saveSession(res.data);
+      showToast(`Welcome back, ${res.data.user.fullName}!`, 'success');
+      redirectByRole(res.data.user);
+    } catch (err) {
+      showToast(err.message || 'OTP sign-in failed.', 'error');
     } finally {
       setLoading(false);
     }
@@ -63,16 +143,12 @@ export default function LoginPage({ showToast }) {
   };
 
   const fillDemoAccount = (role) => {
-    if (role === 'ADMIN') {
-      setIdentifier('9000000000');
-      setPassword('admin123');
-    } else if (role === 'FARMER') {
-      setIdentifier('9845012345');
-      setPassword('farmer123');
-    } else {
-      setIdentifier('9123456780');
-      setPassword('customer123');
-    }
+    const mobile = role === 'ADMIN' ? '9000000000' : role === 'FARMER' ? '9845012345' : '9123456780';
+    const pass = role === 'ADMIN' ? 'admin123' : role === 'FARMER' ? 'farmer123' : 'customer123';
+    setIdentifier(mobile);
+    setPassword(pass);
+    setOtpMobile(mobile);
+    clearOtpLoginState();
   };
 
   return (
@@ -99,49 +175,154 @@ export default function LoginPage({ showToast }) {
         </div>
 
         {!forgotMode ? (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                Mobile Number or Email
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="9845012345 or name@example.com"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
-              />
+          <div className="space-y-4">
+            {/* Password / Mobile OTP mode switch */}
+            <div className="grid grid-cols-2 gap-1.5 bg-cream p-1 rounded-full border border-line">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginMode('PASSWORD');
+                  clearOtpLoginState();
+                }}
+                className={`py-2 rounded-full text-xs font-semibold transition-colors ${
+                  loginMode === 'PASSWORD'
+                    ? 'bg-agri-900 text-ivory shadow-sm'
+                    : 'text-sage-700 hover:text-charcoal'
+                }`}
+              >
+                Password
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginMode('OTP');
+                  if (/^\d{10}$/.test(identifier.trim())) {
+                    setOtpMobile(identifier.trim());
+                  }
+                }}
+                className={`py-2 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  loginMode === 'OTP'
+                    ? 'bg-agri-900 text-ivory shadow-sm'
+                    : 'text-sage-700 hover:text-charcoal'
+                }`}
+              >
+                <Smartphone className="w-3.5 h-3.5" /> Mobile OTP
+              </button>
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[10px] font-bold text-sage-600 uppercase tracking-wider">Password</label>
+            {loginMode === 'PASSWORD' ? (
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
+                    Mobile Number or Email
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="9845012345 or name@example.com"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[10px] font-bold text-sage-600 uppercase tracking-wider">Password</label>
+                    <button
+                      type="button"
+                      onClick={() => setForgotMode(true)}
+                      className="text-xs font-semibold text-terracotta-600 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <input
+                    type="password"
+                    required
+                    placeholder="Enter password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
+                  />
+                </div>
+
                 <button
-                  type="button"
-                  onClick={() => setForgotMode(true)}
-                  className="text-xs font-semibold text-terracotta-600 hover:underline"
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-sm text-sm flex items-center justify-center gap-2 transition-colors"
                 >
-                  Forgot password?
+                  {loading ? 'Signing In...' : 'Sign in'} <ArrowRight className="w-4 h-4" />
                 </button>
-              </div>
-              <input
-                type="password"
-                required
-                placeholder="Enter password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
-              />
-            </div>
+              </form>
+            ) : (
+              <form onSubmit={handleOtpLogin} className="space-y-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
+                    Registered Mobile Number (10 digits)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="tel"
+                      required
+                      maxLength={10}
+                      placeholder="9845012345"
+                      value={otpMobile}
+                      onChange={(e) => {
+                        setOtpMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                        clearOtpLoginState();
+                      }}
+                      className="min-w-0 flex-1 bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSendLoginOtp}
+                      disabled={otpLoading}
+                      className="shrink-0 bg-agri-700 hover:bg-agri-800 disabled:bg-sage-300 text-ivory text-xs font-semibold px-4 rounded-xl transition-colors"
+                    >
+                      {otpLoading ? 'Sending...' : otpSent ? 'Resend' : 'Send OTP'}
+                    </button>
+                  </div>
+                </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-sm text-sm flex items-center justify-center gap-2 transition-colors"
-            >
-              {loading ? 'Signing In...' : 'Sign in'} <ArrowRight className="w-4 h-4" />
-            </button>
+                <div id="recaptcha-container"></div>
+
+                {otpSent && (
+                  <div className="space-y-2">
+                    <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider">
+                      Enter 6-digit OTP
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      maxLength={6}
+                      placeholder="Enter 6-digit OTP"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
+                    />
+                    {demoOtpHint ? (
+                      <p className="text-[11px] text-amber-700 font-semibold">
+                        Demo mode (Firebase SMS billing not enabled): enter OTP {demoOtpHint}
+                      </p>
+                    ) : isFirebaseTestOtpMode ? (
+                      <p className="text-[11px] text-sage-500">
+                        Development demo: enter your configured Firebase test code.
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading || !otpSent || otpCode.length !== 6}
+                  className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-sm text-sm flex items-center justify-center gap-2 transition-colors"
+                >
+                  {loading ? 'Verifying & Signing In...' : 'Verify OTP & Sign in'} <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
+            )}
 
             <div className="pt-3 border-t border-line space-y-2.5">
               <div className="text-[10px] font-bold text-sage-400 uppercase tracking-[0.14em] text-center">
@@ -171,7 +352,7 @@ export default function LoginPage({ showToast }) {
                 </button>
               </div>
             </div>
-          </form>
+          </div>
         ) : (
           <form onSubmit={handleForgotPassword} className="space-y-4">
             <input
