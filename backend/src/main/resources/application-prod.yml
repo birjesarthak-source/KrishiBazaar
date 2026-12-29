@@ -22,3 +22,8 @@ spring:
           batch_size: 25
         order_inserts: true
         order_updates: true
+
+app:
+  supabase:
+    url: ${SUPABASE_URL:}
+    jwt-secret: ${SUPABASE_JWT_SECRET:}

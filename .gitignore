@@ -20,3 +20,6 @@ voice-ai-service/**/__pycache__/
 server/__pycache__/
 server/*.db
 server/uploads/
+
+.vercel
+.env*
