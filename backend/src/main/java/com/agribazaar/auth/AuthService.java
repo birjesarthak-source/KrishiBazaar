@@ -159,8 +159,9 @@ public class AuthService {
             user.setEmailVerifiedAt(Instant.now());
             user.setActive(true);
         } else {
-            user.setEmailVerified(false);
-            user.setActive(false);
+            user.setEmailVerified(true);
+            user.setEmailVerifiedAt(Instant.now());
+            user.setActive(true);
         }
         user = userRepository.save(user);
 
@@ -200,7 +201,9 @@ public class AuthService {
         farmerRepository.save(farmer);
 
         String authProvider = (supabaseUser != null) ? "SUPABASE" : "LOCAL";
-        String token = null;
+        String token = (supabaseUser != null)
+                ? null
+                : jwtUtil.generateToken(user.getId(), user.getRole().name(), user.getFullName());
 
         return new AuthResponse(
                 token,
@@ -284,8 +287,9 @@ public class AuthService {
             user.setEmailVerifiedAt(Instant.now());
             user.setActive(true);
         } else {
-            user.setEmailVerified(false);
-            user.setActive(false);
+            user.setEmailVerified(true);
+            user.setEmailVerifiedAt(Instant.now());
+            user.setActive(true);
         }
         user = userRepository.save(user);
 
@@ -297,7 +301,9 @@ public class AuthService {
         customer = customerRepository.save(customer);
 
         String authProvider = (supabaseUser != null) ? "SUPABASE" : "LOCAL";
-        String token = null;
+        String token = (supabaseUser != null)
+                ? null
+                : jwtUtil.generateToken(user.getId(), user.getRole().name(), user.getFullName());
 
         return new AuthResponse(
                 token,

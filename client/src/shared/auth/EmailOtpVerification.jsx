@@ -25,6 +25,7 @@ export default function EmailOtpVerification({
   onResend,
   onBack,
   isSuccess = false,
+  demoOtp = '',
   successTitle = 'Email Verified!',
   successSubtitle = 'Redirecting you to your KrishiBazaar dashboard...',
 }) {
@@ -233,6 +234,14 @@ export default function EmailOtpVerification({
             <ShieldCheck className="w-3.5 h-3.5" />
             {maskEmail(email)}
           </div>
+          {demoOtp && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-800">
+              Temporary Demo Mode — Enter OTP:{' '}
+              <span className="font-mono font-black tracking-widest text-amber-900">
+                {demoOtp}
+              </span>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">

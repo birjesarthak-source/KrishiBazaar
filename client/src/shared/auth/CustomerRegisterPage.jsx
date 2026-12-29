@@ -13,6 +13,9 @@ import {
 } from '../../supabase/supabaseClient';
 import EmailOtpVerification from './EmailOtpVerification';
 
+const DEMO_OTP_ENABLED = import.meta.env.VITE_DEMO_OTP_ENABLED !== 'false';
+const DEMO_OTP_CODE = '123456';
+
 export default function CustomerRegisterPage({ showToast }) {
   const navigate = useNavigate();
   const { saveSession } = useAuth();
@@ -82,6 +85,13 @@ export default function CustomerRegisterPage({ showToast }) {
       return;
     }
 
+    if (DEMO_OTP_ENABLED) {
+      setForm((prev) => ({ ...prev, email: cleanEmail }));
+      setStep('OTP');
+      showToast(`Demo mode active: enter OTP ${DEMO_OTP_CODE} to verify.`, 'info');
+      return;
+    }
+
     if (!isSupabaseConfigured) {
       showToast(
         'Supabase Auth is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
@@ -108,6 +118,25 @@ export default function CustomerRegisterPage({ showToast }) {
 
   // Step 3 -> Step 4: Verify OTP via Supabase Auth (type: 'signup'), then sync Customer profile
   const handleVerifyAndComplete = async (otpCode) => {
+    if (DEMO_OTP_ENABLED) {
+      if (otpCode !== DEMO_OTP_CODE) {
+        throw new Error(`Invalid demo OTP. Enter ${DEMO_OTP_CODE} to continue.`);
+      }
+      const payload = {
+        ...form,
+        email: normalizeEmail(form.email),
+        mobileNumber: form.mobileNumber.trim() || '',
+      };
+      const res = await authService.registerCustomer(payload);
+      saveSession(res.data);
+      setStep('SUCCESS');
+      showToast('Verified! Welcome to KrishiBazaar.', 'success');
+      setTimeout(() => {
+        navigate('/customer/dashboard', { replace: true });
+      }, 1200);
+      return;
+    }
+
     const authData = await verifyEmailOtp(form.email, otpCode, 'signup');
     const accessToken = authData.session.access_token;
 
@@ -128,6 +157,10 @@ export default function CustomerRegisterPage({ showToast }) {
   };
 
   const handleResendOtp = async () => {
+    if (DEMO_OTP_ENABLED) {
+      showToast(`Demo OTP is ${DEMO_OTP_CODE}.`, 'info');
+      return;
+    }
     await resendEmailOtp(form.email, 'register');
     showToast('A new 6-digit verification code has been sent.', 'info');
   };
@@ -140,6 +173,7 @@ export default function CustomerRegisterPage({ showToast }) {
         onResend={handleResendOtp}
         onBack={() => setStep('FORM')}
         isSuccess={step === 'SUCCESS'}
+        demoOtp={DEMO_OTP_ENABLED ? DEMO_OTP_CODE : ''}
         successTitle="Email Verified!"
         successSubtitle="Your customer account is ready. Redirecting to your dashboard..."
       />
