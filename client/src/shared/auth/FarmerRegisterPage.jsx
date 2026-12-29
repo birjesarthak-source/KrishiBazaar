@@ -4,7 +4,14 @@ import { Sprout, MapPin, Upload, ShieldAlert, CheckCircle2, X, Mail, Loader2 } f
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import { useGeolocation } from '../hooks/useGeolocation';
-import { isValidEmail, normalizeEmail } from '../../supabase/supabaseClient';
+import {
+  isSupabaseConfigured,
+  isValidEmail,
+  normalizeEmail,
+  signUpWithEmailPassword,
+  resendEmailOtp,
+  verifyEmailOtp,
+} from '../../supabase/supabaseClient';
 import EmailOtpVerification from './EmailOtpVerification';
 
 const RTC_ALLOWED_EXT = ['.pdf', '.jpg', '.jpeg', '.png'];
@@ -167,16 +174,20 @@ export default function FarmerRegisterPage({ showToast }) {
       return;
     }
 
+    if (!isSupabaseConfigured) {
+      showToast(
+        'Supabase Auth is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
+        'error'
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const fd = new FormData();
-      Object.entries({ ...form, email: cleanEmail }).forEach(([k, v]) => {
-        if (v !== '' && v !== null && v !== undefined) fd.append(k, String(v));
+      await signUpWithEmailPassword(cleanEmail, form.password, {
+        fullName: form.fullName.trim(),
+        role: 'FARMER',
       });
-      fd.append('document', documentFile);
-      if (profilePhoto) fd.append('profilePhoto', profilePhoto);
-      await authService.registerFarmerMultipart(fd);
-      await authService.sendEmailOtp(cleanEmail, 'REGISTER');
       setForm((prev) => ({ ...prev, email: cleanEmail }));
       setStep('OTP');
       showToast('6-digit verification code sent to your email address.', 'success');
@@ -187,10 +198,20 @@ export default function FarmerRegisterPage({ showToast }) {
     }
   };
 
-  // Verify OTP via Spring Boot + Brevo; Spring activates the account and returns the JWT.
+  // Verify OTP via Supabase Auth (type: 'signup'), then sync Farmer profile + RTC document
   const handleVerifyAndComplete = async (otpCode) => {
-    const res = await authService.verifyEmailOtp(form.email, otpCode);
-    saveSession(res.data);
+    const authData = await verifyEmailOtp(form.email, otpCode, 'signup');
+    const accessToken = authData.session.access_token;
+
+    const fd = new FormData();
+    Object.entries({ ...form, email: normalizeEmail(form.email) }).forEach(([k, v]) => {
+      if (v !== '' && v !== null && v !== undefined) fd.append(k, String(v));
+    });
+    fd.append('document', documentFile);
+    if (profilePhoto) fd.append('profilePhoto', profilePhoto);
+
+    const res = await authService.syncSupabaseFarmer(fd, accessToken);
+    saveSession({ token: accessToken, user: res.data.user });
 
     setStep('SUCCESS');
     showToast('Email verified! Welcome to your KrishiBazaar farmer dashboard.', 'success');
@@ -200,7 +221,7 @@ export default function FarmerRegisterPage({ showToast }) {
   };
 
   const handleResendOtp = async () => {
-    await authService.resendEmailOtp(form.email, 'REGISTER');
+    await resendEmailOtp(form.email, 'register');
     showToast('A new 6-digit verification code has been sent.', 'info');
   };
 

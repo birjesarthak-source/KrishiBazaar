@@ -25,10 +25,6 @@ export const authService = {
       ? { headers: { Authorization: `Bearer ${accessToken}` } }
       : undefined),
   login: (identifier, password) => api.post('/api/auth/login', { identifier, password }),
-  registerWithEmailOtp: (payload) => api.post('/api/auth/register', payload),
-  sendEmailOtp: (email, purpose = 'LOGIN') => api.post('/api/auth/send-otp', { email, purpose }),
-  resendEmailOtp: (email, purpose = 'REGISTER') => api.post('/api/auth/resend-otp', { email, purpose }),
-  verifyEmailOtp: (email, otp) => api.post('/api/auth/verify-otp', { email, otp }),
   forgotPassword: (payload) => api.post('/api/auth/forgot-password', payload),
   getPlatformStats: () => api.get('/api/auth/stats'),
 };

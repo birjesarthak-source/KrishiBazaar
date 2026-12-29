@@ -3,7 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingBag, Mail, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
-import { isValidEmail, normalizeEmail } from '../../supabase/supabaseClient';
+import {
+  isSupabaseConfigured,
+  isValidEmail,
+  normalizeEmail,
+  signUpWithEmailPassword,
+  resendEmailOtp,
+  verifyEmailOtp,
+} from '../../supabase/supabaseClient';
 import EmailOtpVerification from './EmailOtpVerification';
 
 export default function CustomerRegisterPage({ showToast }) {
@@ -75,14 +82,20 @@ export default function CustomerRegisterPage({ showToast }) {
       return;
     }
 
+    if (!isSupabaseConfigured) {
+      showToast(
+        'Supabase Auth is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
+        'error'
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const payload = {
-        ...form,
-        email: cleanEmail,
-        mobileNumber: form.mobileNumber.trim() || '',
-      };
-      await authService.registerWithEmailOtp(payload);
+      await signUpWithEmailPassword(cleanEmail, form.password, {
+        fullName: form.fullName.trim(),
+        role: 'CUSTOMER',
+      });
       setForm((prev) => ({ ...prev, email: cleanEmail }));
       setStep('OTP');
       showToast('6-digit verification code sent to your email address.', 'success');
@@ -93,11 +106,19 @@ export default function CustomerRegisterPage({ showToast }) {
     }
   };
 
-  // Step 3 -> Step 4: Verify OTP via Spring Boot + Brevo, activate account & issue JWT
+  // Step 3 -> Step 4: Verify OTP via Supabase Auth (type: 'signup'), then sync Customer profile
   const handleVerifyAndComplete = async (otpCode) => {
-    const res = await authService.verifyEmailOtp(form.email, otpCode);
-    const { token, user } = res.data;
-    saveSession({ token, user });
+    const authData = await verifyEmailOtp(form.email, otpCode, 'signup');
+    const accessToken = authData.session.access_token;
+
+    const payload = {
+      ...form,
+      email: normalizeEmail(form.email),
+      mobileNumber: form.mobileNumber.trim() || '',
+    };
+
+    const res = await authService.syncSupabaseCustomer(payload, accessToken);
+    saveSession({ token: accessToken, user: res.data.user });
 
     setStep('SUCCESS');
     showToast('Email verified! Welcome to KrishiBazaar.', 'success');
@@ -107,7 +128,7 @@ export default function CustomerRegisterPage({ showToast }) {
   };
 
   const handleResendOtp = async () => {
-    await authService.resendEmailOtp(form.email, 'REGISTER');
+    await resendEmailOtp(form.email, 'register');
     showToast('A new 6-digit verification code has been sent.', 'info');
   };
 

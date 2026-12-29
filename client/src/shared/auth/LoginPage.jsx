@@ -4,7 +4,15 @@ import { ArrowRight, KeyRound, Sprout, ShoppingBag, ShieldCheck, Mail, Loader2 }
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import { KrishiMark } from '../components/KrishiLogo';
-import { isValidEmail, normalizeEmail } from '../../supabase/supabaseClient';
+import {
+  isSupabaseConfigured,
+  isValidEmail,
+  normalizeEmail,
+  signInWithEmailPassword,
+  sendLoginEmailOtp,
+  resendEmailOtp,
+  verifyEmailOtp,
+} from '../../supabase/supabaseClient';
 import EmailOtpVerification from './EmailOtpVerification';
 
 export default function LoginPage({ showToast }) {
@@ -38,9 +46,27 @@ export default function LoginPage({ showToast }) {
 
   const handlePasswordLogin = async (e) => {
     e.preventDefault();
+    const trimmed = identifier.trim();
     setLoading(true);
     try {
-      const res = await authService.login(identifier.trim(), password);
+      if (isValidEmail(trimmed) && isSupabaseConfigured) {
+        try {
+          const authData = await signInWithEmailPassword(trimmed, password);
+          const accessToken = authData.session.access_token;
+          const meRes = await authService.getMe(accessToken);
+          saveSession({ token: accessToken, user: meRes.data });
+          showToast(`Welcome back, ${meRes.data.fullName}!`, 'success');
+          redirectByRole(meRes.data.role);
+          return;
+        } catch (supaErr) {
+          const msg = (supaErr?.message || '').toLowerCase();
+          if (msg.includes('email not confirmed')) {
+            throw new Error('Please verify your email with the 6-digit OTP before signing in.');
+          }
+          // Fall through to legacy backend login for pre-Supabase accounts
+        }
+      }
+      const res = await authService.login(trimmed, password);
       saveSession(res.data);
       showToast(`Welcome back, ${res.data.user.fullName}!`, 'success');
       redirectByRole(res.data.user.role);
@@ -58,9 +84,16 @@ export default function LoginPage({ showToast }) {
       showToast('Please enter a valid email address.', 'error');
       return;
     }
+    if (!isSupabaseConfigured) {
+      showToast(
+        'Supabase Auth is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
+        'error'
+      );
+      return;
+    }
     setLoading(true);
     try {
-      await authService.sendEmailOtp(cleanEmail, 'LOGIN');
+      await sendLoginEmailOtp(cleanEmail);
       setOtpEmail(cleanEmail);
       setOtpStep('OTP');
       showToast('6-digit login code sent to your email.', 'success');
@@ -72,19 +105,23 @@ export default function LoginPage({ showToast }) {
   };
 
   const handleVerifyLoginOtp = async (otpCode) => {
-    const res = await authService.verifyEmailOtp(otpEmail, otpCode);
-    const { token, user } = res.data;
+    const authData = await verifyEmailOtp(otpEmail, otpCode, 'email');
+    const accessToken = authData.session.access_token;
+    const meRes = await authService.getMe(accessToken);
+    if (!meRes?.data) {
+      throw new Error('No KrishiBazaar profile found for this email. Please complete registration first.');
+    }
 
-    saveSession({ token, user });
+    saveSession({ token: accessToken, user: meRes.data });
     setOtpStep('SUCCESS');
-    showToast(`Welcome back, ${user.fullName}!`, 'success');
+    showToast(`Welcome back, ${meRes.data.fullName}!`, 'success');
     setTimeout(() => {
-      redirectByRole(user.role);
+      redirectByRole(meRes.data.role);
     }, 1000);
   };
 
   const handleResendLoginOtp = async () => {
-    await authService.resendEmailOtp(otpEmail, 'LOGIN');
+    await resendEmailOtp(otpEmail, 'login');
     showToast('A new login OTP has been sent to your email.', 'info');
   };
 

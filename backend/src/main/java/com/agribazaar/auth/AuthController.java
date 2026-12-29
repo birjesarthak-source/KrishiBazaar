@@ -23,11 +23,9 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
-    private final EmailOtpService emailOtpService;
 
-    public AuthController(AuthService authService, EmailOtpService emailOtpService) {
+    public AuthController(AuthService authService) {
         this.authService = authService;
-        this.emailOtpService = emailOtpService;
     }
 
     @PostMapping(value = "/register/farmer", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -96,40 +94,6 @@ public class AuthController {
                 ? "SUPABASE"
                 : "LOCAL";
         return ResponseEntity.ok(ApiResponse.ok(authService.getCurrentUserSummary(principal.userId(), provider)));
-    }
-
-    @PostMapping("/register")
-    public ResponseEntity<ApiResponse<Map<String, String>>> registerAndSendOtp(
-            @Valid @RequestBody RegisterCustomerRequest req
-    ) {
-        authService.registerCustomer(req);
-        emailOtpService.sendOtp(req.getEmail(), "REGISTER");
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok("Account created. 6-digit OTP sent to your email.", Map.of("email", req.getEmail())));
-    }
-
-    @PostMapping("/send-otp")
-    public ResponseEntity<ApiResponse<Map<String, String>>> sendOtp(@RequestBody Map<String, String> body) {
-        String email = body != null ? body.get("email") : null;
-        String purpose = body != null ? body.getOrDefault("purpose", "LOGIN") : "LOGIN";
-        emailOtpService.sendOtp(email, purpose);
-        return ResponseEntity.ok(ApiResponse.ok("6-digit OTP sent to your email.", Map.of("email", email != null ? email.trim().toLowerCase() : "")));
-    }
-
-    @PostMapping("/resend-otp")
-    public ResponseEntity<ApiResponse<Map<String, String>>> resendOtp(@RequestBody Map<String, String> body) {
-        String email = body != null ? body.get("email") : null;
-        String purpose = body != null ? body.getOrDefault("purpose", "REGISTER") : "REGISTER";
-        emailOtpService.sendOtp(email, purpose);
-        return ResponseEntity.ok(ApiResponse.ok("A new 6-digit OTP has been sent to your email.", Map.of("email", email != null ? email.trim().toLowerCase() : "")));
-    }
-
-    @PostMapping("/verify-otp")
-    public ResponseEntity<ApiResponse<AuthResponse>> verifyOtp(@RequestBody Map<String, String> body) {
-        String email = body != null ? body.get("email") : null;
-        String otp = body != null ? body.get("otp") : null;
-        AuthResponse res = emailOtpService.verifyOtp(email, otp);
-        return ResponseEntity.ok(ApiResponse.ok("Email verified successfully.", res));
     }
 
     @PostMapping("/login")

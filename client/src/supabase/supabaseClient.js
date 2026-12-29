@@ -64,9 +64,63 @@ export function formatSupabaseOtpError(err) {
 }
 
 /**
- * Step 2 (Registration): Sends a 6-digit passwordless Email OTP via Supabase Auth.
- * Uses shouldCreateUser: true so new users can register and verify in one step.
- * Never logs OTP values.
+ * Step 2 (Registration): Registers a new user with email + password via Supabase Auth.
+ * Triggers the Supabase "Confirm Signup" email template containing {{ .Token }} (6-digit OTP).
+ */
+export async function signUpWithEmailPassword(email, password, metadata = {}) {
+  const client = requireSupabase();
+  const cleanEmail = normalizeEmail(email);
+  if (!isValidEmail(cleanEmail)) {
+    throw new Error('Please enter a valid email address.');
+  }
+  if (!password || password.length < 6) {
+    throw new Error('Password must be at least 6 characters long.');
+  }
+
+  const { data, error } = await client.auth.signUp({
+    email: cleanEmail,
+    password,
+    options: {
+      data: {
+        full_name: metadata.fullName || '',
+        requested_role: metadata.role || 'CUSTOMER',
+      },
+    },
+  });
+
+  if (error) {
+    throw new Error(formatSupabaseOtpError(error));
+  }
+  if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    throw new Error('An account with this email already exists. Please sign in instead.');
+  }
+  return { email: cleanEmail, user: data?.user || null, session: data?.session || null };
+}
+
+/**
+ * Signs in an existing verified user with email + password via Supabase Auth.
+ */
+export async function signInWithEmailPassword(email, password) {
+  const client = requireSupabase();
+  const cleanEmail = normalizeEmail(email);
+  if (!isValidEmail(cleanEmail)) {
+    throw new Error('Please enter a valid email address.');
+  }
+  const { data, error } = await client.auth.signInWithPassword({
+    email: cleanEmail,
+    password,
+  });
+  if (error) {
+    throw error;
+  }
+  if (!data?.session?.access_token || !data?.user) {
+    throw new Error('Sign in succeeded, but no active session was returned.');
+  }
+  return data;
+}
+
+/**
+ * Legacy/fallback passwordless registration helper (kept only for compatibility).
  */
 export async function sendRegistrationEmailOtp(email, metadata = {}) {
   const client = requireSupabase();
@@ -134,20 +188,16 @@ export async function resendEmailOtp(email, mode = 'register') {
       type: 'signup',
       email: cleanEmail,
     });
-    if (!resendErr) {
-      return { email: cleanEmail };
-    }
-    const msg = (resendErr.message || '').toLowerCase();
-    // If already confirmed or project uses OTP template for signInWithOtp, fall back cleanly
-    if (resendErr.status === 429 || msg.includes('rate limit') || msg.includes('security purposes')) {
+    if (resendErr) {
       throw new Error(formatSupabaseOtpError(resendErr));
     }
+    return { email: cleanEmail };
   }
 
   const { error } = await client.auth.signInWithOtp({
     email: cleanEmail,
     options: {
-      shouldCreateUser: mode === 'register',
+      shouldCreateUser: false,
       emailRedirectTo: `${window.location.origin}/login`,
     },
   });
@@ -159,9 +209,10 @@ export async function resendEmailOtp(email, mode = 'register') {
 
 /**
  * Step 4: Verifies the 6-digit Email OTP exclusively through Supabase Auth.
- * Only Supabase confirmation marks the email as verified.
+ * For email+password signup verification, pass type='signup'.
+ * For passwordless OTP login, pass type='email'.
  */
-export async function verifyEmailOtp(email, otp) {
+export async function verifyEmailOtp(email, otp, type = 'signup') {
   const client = requireSupabase();
   const cleanEmail = normalizeEmail(email);
   const cleanOtp = (otp || '').replace(/\D/g, '');
@@ -176,7 +227,7 @@ export async function verifyEmailOtp(email, otp) {
   const { data, error } = await client.auth.verifyOtp({
     email: cleanEmail,
     token: cleanOtp,
-    type: 'email',
+    type,
   });
 
   if (error) {
