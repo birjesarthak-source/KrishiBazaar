@@ -99,8 +99,9 @@ public class DataGovMandiService {
         // Run asynchronously so serverless cold starts don't block waiting on external AGMARKNET HTTP calls
         CompletableFuture.runAsync(() -> {
             try {
-                if (marketPriceRepository.countByDemoDataFalse() > 0) {
-                    log.info("Live AGMARKNET prices already present in DB — skipping blocking startup sync.");
+                long distinctStateMarkets = countDistinctLiveStateMarkets();
+                if (distinctStateMarkets > 1) {
+                    log.info("Live AGMARKNET prices already present across {} {} APMCs — skipping startup sync.", distinctStateMarkets, defaultState);
                     return;
                 }
                 Map<String, Object> result = syncLiveMandiPrices(null, defaultState);
@@ -112,13 +113,22 @@ public class DataGovMandiService {
     }
 
     public void ensureLivePricesIfConfigured() {
-        if (isServerKeyConfigured() && marketPriceRepository.countByDemoDataFalse() == 0) {
+        if (isServerKeyConfigured() && countDistinctLiveStateMarkets() <= 1) {
             try {
                 syncLiveMandiPrices(null, defaultState);
             } catch (Exception ex) {
                 log.warn("On-demand AGMARKNET auto-sync failed: {}", ex.getMessage());
             }
         }
+    }
+
+    private long countDistinctLiveStateMarkets() {
+        return marketPriceRepository.findAllByOrderByPriceDateAsc().stream()
+                .filter(m -> !m.isDemoData() && m.getState() != null && m.getState().equalsIgnoreCase(defaultState))
+                .map(MarketPrice::getMarketName)
+                .filter(Objects::nonNull)
+                .distinct()
+                .count();
     }
 
     public Map<String, Object> getStatus() {
@@ -149,25 +159,16 @@ public class DataGovMandiService {
         List<String> syncedCommodities = new ArrayList<>();
         List<String> errors = new ArrayList<>();
 
-        // Broad state pull first to grab all available APMCs quickly
+        // Broad state pull with limit=500 grabs all available APMCs in 1 fast call
         try {
             Map<String, Object> broad = syncLiveMandiPrices(null, targetState);
             totalSaved += ((Number) broad.getOrDefault("syncedCount", 0)).intValue();
             totalSkipped += ((Number) broad.getOrDefault("skippedOutliers", 0)).intValue();
+            if (totalSaved > 0) {
+                syncedCommodities.addAll(CORE_KARNATAKA_COMMODITIES);
+            }
         } catch (Exception ex) {
             errors.add("State pull: " + ex.getMessage());
-        }
-
-        for (String commodity : CORE_KARNATAKA_COMMODITIES) {
-            try {
-                Map<String, Object> res = syncLiveMandiPrices(commodity, targetState);
-                int count = ((Number) res.getOrDefault("syncedCount", 0)).intValue();
-                totalSaved += count;
-                totalSkipped += ((Number) res.getOrDefault("skippedOutliers", 0)).intValue();
-                if (count > 0) syncedCommodities.add(commodity);
-            } catch (Exception ex) {
-                errors.add(commodity + ": " + ex.getMessage());
-            }
         }
 
         Map<String, Object> result = new LinkedHashMap<>();
@@ -194,38 +195,53 @@ public class DataGovMandiService {
         String effectiveState = (state == null || state.isBlank()) ? defaultState : state.trim();
         String effectiveCommodity = normalizeCommodityQuery(commodity);
 
-        UriComponentsBuilder uri = UriComponentsBuilder
-                .fromHttpUrl("https://api.data.gov.in/resource/" + resourceId)
-                .queryParam("api-key", configuredApiKey)
-                .queryParam("format", "json")
-                .queryParam("limit", 100);
+        // AGMARKNET returns a paginated result set. Fetch every page so a state
+        // sync includes all available APMCs instead of only the first page.
+        final int pageSize = 500;
+        final int maxPages = 100;
+        List<JsonNode> records = new ArrayList<>();
+        for (int page = 0; page < maxPages; page++) {
+            int offset = page * pageSize;
+            UriComponentsBuilder uri = UriComponentsBuilder
+                    .fromHttpUrl("https://api.data.gov.in/resource/" + resourceId)
+                    .queryParam("api-key", configuredApiKey)
+                    .queryParam("format", "json")
+                    .queryParam("limit", pageSize)
+                    .queryParam("offset", offset);
 
-        if (effectiveCommodity != null && !effectiveCommodity.isBlank()) {
-            uri.queryParam("filters[commodity]", effectiveCommodity);
-        }
-        if (!"ALL".equalsIgnoreCase(effectiveState)) {
-            uri.queryParam("filters[state]", effectiveState);
+            if (effectiveCommodity != null && !effectiveCommodity.isBlank()) {
+                uri.queryParam("filters[commodity]", effectiveCommodity);
+            }
+            if (!"ALL".equalsIgnoreCase(effectiveState)) {
+                uri.queryParam("filters[state]", effectiveState);
+            }
+
+            JsonNode root;
+            try {
+                root = restClient.get()
+                        .uri(uri.build().encode().toUri())
+                        .retrieve()
+                        .body(JsonNode.class);
+            } catch (Exception ex) {
+                throw new BadRequestException("Failed to fetch from data.gov.in AGMARKNET API: " + ex.getMessage());
+            }
+
+            if (root == null || root.has("error") || !root.has("records")) {
+                String errDetail = (root != null && root.has("message"))
+                        ? root.get("message").asText()
+                        : "Unexpected response from data.gov.in. Verify backend API key.";
+                throw new BadRequestException(errDetail);
+            }
+
+            JsonNode pageRecords = root.get("records");
+            if (!pageRecords.isArray() || pageRecords.isEmpty()) break;
+            pageRecords.elements().forEachRemaining(records::add);
+            int reportedTotal = root.path("total").asInt(-1);
+            if (reportedTotal >= 0 && records.size() >= reportedTotal) break;
+            if (pageRecords.size() < pageSize) break;
         }
 
-        JsonNode root;
-        try {
-            root = restClient.get()
-                    .uri(uri.build().encode().toUri())
-                    .retrieve()
-                    .body(JsonNode.class);
-        } catch (Exception ex) {
-            throw new BadRequestException("Failed to fetch from data.gov.in AGMARKNET API: " + ex.getMessage());
-        }
-
-        if (root == null || root.has("error") || !root.has("records")) {
-            String errDetail = (root != null && root.has("message"))
-                    ? root.get("message").asText()
-                    : "Unexpected response from data.gov.in. Verify backend API key.";
-            throw new BadRequestException(errDetail);
-        }
-
-        JsonNode records = root.get("records");
-        if (!records.isArray() || records.isEmpty()) {
+        if (records.isEmpty()) {
             return Map.of(
                     "syncedCount", 0,
                     "skippedOutliers", 0,
@@ -235,7 +251,15 @@ public class DataGovMandiService {
             );
         }
 
-        int savedCount = 0;
+        // Load existing rows once so upserts run in a single batch instead of N+1 DB queries
+        Map<String, MarketPrice> existingByKey = new HashMap<>();
+        for (MarketPrice existing : marketPriceRepository.findAllByOrderByPriceDateAsc()) {
+            String key = buildKey(existing.getCropName(), existing.getMarketName(), existing.getPriceDate());
+            existingByKey.put(key, existing);
+        }
+
+        List<MarketPrice> toSave = new ArrayList<>();
+        Set<String> distinctMarkets = new LinkedHashSet<>();
         int skippedOutliers = 0;
         for (JsonNode rec : records) {
             String cropName = rec.path("commodity").asText("").trim();
@@ -262,10 +286,8 @@ public class DataGovMandiService {
             }
 
             LocalDate arrivalDate = parseDate(rec.path("arrival_date").asText(""));
-
-            MarketPrice mp = marketPriceRepository
-                    .findFirstByCropNameIgnoreCaseAndMarketNameIgnoreCaseAndPriceDate(cropName, marketName, arrivalDate)
-                    .orElseGet(MarketPrice::new);
+            String key = buildKey(cropName, marketName, arrivalDate);
+            MarketPrice mp = existingByKey.computeIfAbsent(key, k -> new MarketPrice());
 
             mp.setCropName(cropName);
             mp.setMarketName(marketName);
@@ -278,18 +300,31 @@ public class DataGovMandiService {
             mp.setDataSource(OFFICIAL_SOURCE);
             mp.setDemoData(false);
             mp.setLastUpdated(Instant.now());
-            marketPriceRepository.save(mp);
-            savedCount++;
+            toSave.add(mp);
+            distinctMarkets.add(marketName);
         }
+
+        if (!toSave.isEmpty()) {
+            marketPriceRepository.saveAll(toSave);
+        }
+        int savedCount = toSave.size();
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("syncedCount", savedCount);
+        result.put("distinctMarkets", distinctMarkets.size());
         result.put("skippedOutliers", skippedOutliers);
         result.put("state", effectiveState);
         result.put("source", OFFICIAL_SOURCE);
-        result.put("message", "Synced " + savedCount + " live mandi price records from data.gov.in AGMARKNET"
+        result.put("message", "Synced " + savedCount + " live mandi price records across " + distinctMarkets.size()
+                + " APMCs from data.gov.in AGMARKNET"
                 + (skippedOutliers > 0 ? " (filtered " + skippedOutliers + " outlier rows)." : "."));
         return result;
+    }
+
+    private String buildKey(String crop, String market, LocalDate date) {
+        return (crop == null ? "" : crop.trim().toLowerCase(Locale.ROOT)) + "|"
+                + (market == null ? "" : market.trim().toLowerCase(Locale.ROOT)) + "|"
+                + (date == null ? "" : date.toString());
     }
 
     private BigDecimal sanitizeBound(BigDecimal bound, BigDecimal modal, boolean isMin) {
