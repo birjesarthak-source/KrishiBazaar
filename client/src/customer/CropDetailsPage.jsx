@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { cropService } from '../shared/services/cropService';
 import { customerService } from '../shared/services/customerService';
-import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../shared/services/api';
+import { resolveMediaUrl, getCropImageByName } from '../shared/services/api';
 import { useAuth } from '../shared/hooks/useAuth';
 import FarmMap from '../shared/components/FarmMap';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
@@ -111,7 +111,7 @@ export default function CropDetailsPage({ showToast }) {
 
   const mediaItems = crop.media?.length
     ? crop.media
-    : [{ id: 0, mediaType: 'IMAGE', mediaUrl: FALLBACK_CROP_IMAGE }];
+    : [{ id: 0, mediaType: 'IMAGE', mediaUrl: getCropImageByName(crop.cropName) }];
   const activeMedia = mediaItems[selectedMediaIdx] || mediaItems[0];
   const cleanPhone = (crop.contactPhone || '').replace(/\D/g, '');
 
@@ -138,9 +138,9 @@ export default function CropDetailsPage({ showToast }) {
                 />
               ) : (
                 <img
-                  src={resolveMediaUrl(activeMedia.mediaUrl)}
+                  src={resolveMediaUrl(activeMedia.mediaUrl, crop.cropName)}
                   alt={crop.cropName}
-                  onError={(e) => { e.currentTarget.src = FALLBACK_CROP_IMAGE; }}
+                  onError={(e) => { e.currentTarget.src = getCropImageByName(crop.cropName); }}
                   className="w-full h-full object-cover"
                 />
               )}
@@ -173,7 +173,7 @@ export default function CropDetailsPage({ showToast }) {
                       </div>
                     ) : (
                       <img
-                        src={resolveMediaUrl(m.mediaUrl)}
+                        src={resolveMediaUrl(m.mediaUrl, crop.cropName)}
                         alt="Thumbnail"
                         className="w-full h-full object-cover"
                       />

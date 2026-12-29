@@ -19,6 +19,64 @@ public class DocumentValidationService {
     private static final Pattern PAN_PATTERN = Pattern.compile("^[A-Z]{5}\\d{4}[A-Z]$");
     private static final Pattern KISAN_ID_PATTERN = Pattern.compile("^[A-Z0-9-]{6,20}$");
 
+    private static final long MAX_DOC_BYTES = 5L * 1024 * 1024;
+    private static final java.util.Set<String> ALLOWED_RTC_MIME_TYPES = java.util.Set.of(
+            "application/pdf",
+            "image/jpeg",
+            "image/jpg",
+            "image/png"
+    );
+
+    public ValidationResult validateRtcDocument(
+            String registeredName,
+            String registeredState,
+            String mimeType,
+            long sizeBytes
+    ) {
+        List<String> notes = new ArrayList<>();
+        boolean formatPassed = true;
+
+        if (sizeBytes <= 0 || sizeBytes > MAX_DOC_BYTES) {
+            formatPassed = false;
+            notes.add("RTC file size must be between 1 byte and 5 MB.");
+        } else {
+            notes.add("RTC file size check passed.");
+        }
+
+        String normalizedMime = mimeType == null ? "" : mimeType.trim().toLowerCase();
+        if (!normalizedMime.isEmpty()
+                && !"application/octet-stream".equals(normalizedMime)
+                && !ALLOWED_RTC_MIME_TYPES.contains(normalizedMime)) {
+            formatPassed = false;
+            notes.add("Unsupported RTC file format. Allowed: PDF, JPG, JPEG, or PNG.");
+        } else {
+            notes.add("RTC document format recorded.");
+        }
+
+        boolean registrationFieldsPresent = registeredName != null && !registeredName.isBlank()
+                && registeredState != null && !registeredState.isBlank();
+
+        if (registrationFieldsPresent) {
+            notes.add("Registration profile fields present for review.");
+        } else {
+            notes.add("Incomplete registration fields.");
+        }
+
+        notes.add("Preliminary checks only — official authenticity requires authorized verification.");
+
+        String status = (formatPassed && registrationFieldsPresent)
+                ? "CHECKS_PASSED_PENDING_REVIEW"
+                : "PENDING_VERIFICATION";
+
+        return new ValidationResult(
+                formatPassed,
+                registrationFieldsPresent,
+                "N/A",
+                status,
+                String.join(" ", notes)
+        );
+    }
+
     public ValidationResult validateSupportingDocument(
             String documentType,
             String documentNumber,
@@ -55,7 +113,7 @@ public class DocumentValidationService {
                     notes.add("PAN alphanumeric format valid.");
                 }
             }
-            case "FARMER_ID", "KISAN_CARD", "LAND_RECORD_7_12" -> {
+            case "FARMER_ID", "KISAN_CARD", "LAND_RECORD_7_12", "RTC" -> {
                 if (!KISAN_ID_PATTERN.matcher(cleanNumber).matches()) {
                     formatPassed = false;
                     notes.add("Farmer ID / Land record reference must be 6–20 alphanumeric characters.");

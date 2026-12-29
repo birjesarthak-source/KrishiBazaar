@@ -18,6 +18,10 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         sync: false # Set to your Render static site URL, e.g. https://krishibazaar-client.onrender.com
+      - key: SUPABASE_URL
+        sync: false # e.g. https://<project-ref>.supabase.co
+      - key: SUPABASE_JWT_SECRET
+        sync: false # Optional legacy HS256 secret (JWKS ES256/RS256 works automatically via SUPABASE_URL)
       - key: DATAGOV_API_KEY
         sync: false
 
@@ -34,3 +38,7 @@ services:
     envVars:
       - key: VITE_API_URL
         sync: false # Set to your Render backend URL, e.g. https://krishibazaar-backend.onrender.com
+      - key: VITE_SUPABASE_URL
+        sync: false # e.g. https://<project-ref>.supabase.co
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false # Public anon key ONLY — never expose service_role key

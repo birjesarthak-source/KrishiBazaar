@@ -15,7 +15,7 @@ import {
   ShoppingBag,
   Sparkles,
 } from 'lucide-react';
-import { resolveImageUrl, FALLBACK_CROP_IMAGE } from '../api';
+import { resolveImageUrl, getCropImageByName } from '../api';
 
 function getFreshnessLabel(harvestDateStr) {
   if (!harvestDateStr) return 'Fresh Lot';
@@ -339,10 +339,10 @@ export default function MarketplaceView({
                     onClick={() => onOpenProduct(product)}
                   >
                     <img
-                      src={resolveImageUrl(product.image)}
+                      src={resolveImageUrl(product.image, product.title)}
                       alt={product.title}
                       onError={(e) => {
-                        e.currentTarget.src = FALLBACK_CROP_IMAGE;
+                        e.currentTarget.src = getCropImageByName(product.title);
                       }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />

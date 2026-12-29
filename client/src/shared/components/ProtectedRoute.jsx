@@ -3,13 +3,13 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 /**
- * Enforces role-based route protection on the frontend.
+ * Enforces role-based and email-verification route protection on the frontend.
  * Backend Spring Security remains the authoritative enforcement layer.
  */
 export default function ProtectedRoute({ allowedRole, children }) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, isEmailVerified, user } = useAuth();
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !isEmailVerified) {
     return <Navigate to="/login" replace />;
   }
 

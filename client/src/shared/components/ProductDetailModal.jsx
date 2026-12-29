@@ -14,7 +14,7 @@ import {
   CheckCircle,
   Award,
 } from 'lucide-react';
-import { apiRequest, resolveImageUrl, FALLBACK_CROP_IMAGE } from '../api';
+import { apiRequest, resolveImageUrl, getCropImageByName } from '../api';
 
 export default function ProductDetailModal({
   product,
@@ -110,10 +110,10 @@ export default function ProductDetailModal({
           <div className="md:col-span-5 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col">
             <div className="relative h-56 md:h-64 bg-slate-200 overflow-hidden">
               <img
-                src={resolveImageUrl(product.image)}
+                src={resolveImageUrl(product.image, product.title)}
                 alt={product.title}
                 onError={(e) => {
-                  e.currentTarget.src = FALLBACK_CROP_IMAGE;
+                  e.currentTarget.src = getCropImageByName(product.title);
                 }}
                 className="w-full h-full object-cover"
               />

@@ -1,12 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Leaf, Phone, ShieldCheck, ArrowRight, Heart } from 'lucide-react';
-import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../services/api';
+import { resolveMediaUrl, getCropImageByName } from '../services/api';
 
 export default function CropCard({ crop, isFavourite = false, onToggleFavourite, onContact }) {
   const primaryImage = crop.media?.find((m) => m.mediaType === 'IMAGE' && m.primary)
     || crop.media?.find((m) => m.mediaType === 'IMAGE');
-  const imgUrl = resolveMediaUrl(primaryImage?.mediaUrl);
+  const imgUrl = resolveMediaUrl(primaryImage?.mediaUrl, crop.cropName);
 
   const isPendingReview = crop.farmerVerificationStatus !== 'VERIFIED';
 
@@ -17,7 +17,7 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
           src={imgUrl}
           alt={crop.cropName}
           onError={(e) => {
-            e.currentTarget.src = FALLBACK_CROP_IMAGE;
+            e.currentTarget.src = getCropImageByName(crop.cropName);
           }}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />

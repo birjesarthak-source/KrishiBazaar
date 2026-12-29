@@ -18,7 +18,7 @@ import {
 import {
   apiRequest,
   resolveImageUrl,
-  FALLBACK_CROP_IMAGE,
+  getCropImageByName,
   CROP_IMAGE_PRESETS,
 } from '../api';
 
@@ -497,10 +497,10 @@ export default function FarmerDashboard({
                   >
                     <div className="flex items-center gap-4">
                       <img
-                        src={resolveImageUrl(p.image)}
+                        src={resolveImageUrl(p.image, p.title)}
                         alt={p.title}
                         onError={(e) => {
-                          e.currentTarget.src = FALLBACK_CROP_IMAGE;
+                          e.currentTarget.src = getCropImageByName(p.title);
                         }}
                         className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-slate-200"
                       />

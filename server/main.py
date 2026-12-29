@@ -175,7 +175,7 @@ def seed_initial_data():
                     is_organic=True,
                     harvest_date=d_fresh,
                     description="Orchard-ripened GI-tagged Devgad Alphonso mangoes, handpicked at peak sweetness with zero carbide ripening.",
-                    image_url="https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&w=900&q=80",
+                    image_url="/images/crops/alphonso-mango.jpg",
                     rating=4.9,
                 ),
                 Product(
@@ -190,7 +190,7 @@ def seed_initial_data():
                     is_organic=False,
                     harvest_date=d_recent,
                     description="Crisp, pungent, high shelf-life red onions cured naturally and graded directly at the Nashik farm gate.",
-                    image_url="https://images.unsplash.com/photo-1618512495648-f9048f6e637d?auto=format&fit=crop&w=900&q=80",
+                    image_url="/images/crops/red-onion.jpg",
                     rating=4.7,
                 ),
                 Product(
@@ -205,7 +205,7 @@ def seed_initial_data():
                     is_organic=True,
                     harvest_date=d_week,
                     description="Extra-long aromatic Karnal Basmati rice, single-farm harvested and naturally aged for fluffy non-sticky grains.",
-                    image_url="https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=900&q=80",
+                    image_url="/images/crops/basmati-rice.jpg",
                     rating=4.9,
                 ),
                 Product(
@@ -220,7 +220,7 @@ def seed_initial_data():
                     is_organic=False,
                     harvest_date=d_week,
                     description="Golden plump Lokwan wheat cleaned and moisture-tested directly on farm for soft, sweet rotis.",
-                    image_url="https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=900&q=80",
+                    image_url="/images/crops/wheat.jpg",
                     rating=4.8,
                 ),
                 Product(
@@ -235,7 +235,7 @@ def seed_initial_data():
                     is_organic=True,
                     harvest_date=d_fresh,
                     description="Juicy, firm heirloom tomatoes picked at dawn with zero synthetic sprays, ideal for bulk kitchens and retail.",
-                    image_url="https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=80",
+                    image_url="/images/crops/tomato.jpg",
                     rating=4.6,
                 ),
                 Product(
@@ -250,7 +250,7 @@ def seed_initial_data():
                     is_organic=True,
                     harvest_date=d_recent,
                     description="Wood-pressed single-origin Kachi Ghani mustard oil retaining natural pungency, antioxidants, and aroma.",
-                    image_url="https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=900&q=80",
+                    image_url="/images/crops/mustard-oil.jpg",
                     rating=4.9,
                 ),
                 Product(
@@ -265,7 +265,7 @@ def seed_initial_data():
                     is_organic=True,
                     harvest_date=d_fresh,
                     description="Crunchy, high-brix green seedless grapes packed in ventilated crates straight from the vineyard.",
-                    image_url="https://images.unsplash.com/photo-1537640538966-79f369143f8f?auto=format&fit=crop&w=900&q=80",
+                    image_url="/images/crops/green-grapes.jpg",
                     rating=4.8,
                 ),
                 Product(
@@ -280,11 +280,50 @@ def seed_initial_data():
                     is_organic=False,
                     harvest_date=d_week,
                     description="Sun-dried high-protein yellow soyabean lots ready for oil mills, food processors, and bulk buyers.",
-                    image_url="https://images.unsplash.com/photo-1589927986089-35812388d1f4?auto=format&fit=crop&w=900&q=80",
+                    image_url="/images/crops/soyabean-seeds.jpg",
                     rating=4.7,
                 ),
             ]
             db.add_all(seeded_products)
+            db.commit()
+
+        # Replace legacy/mismatched Unsplash demo placeholder URLs on already-seeded products
+        legacy_unsplash_ids = (
+            "photo-1553279768-865429fa0078",
+            "photo-1618512495648-f9048f6e637d",
+            "photo-1586201375761-83865001e31c",
+            "photo-1574323347407-f5e1ad6d020b",
+            "photo-1592924357228-91a4daadcfea",
+            "photo-1474979266404-7eaacbcd87c5",
+            "photo-1537640538966-79f369143f8f",
+            "photo-1589927986089-35812388d1f4",
+        )
+        crop_image_rules = (
+            ("red onion", "/images/crops/red-onion.jpg"),
+            ("onion", "/images/crops/red-onion.jpg"),
+            ("tomato", "/images/crops/tomato.jpg"),
+            ("mango", "/images/crops/alphonso-mango.jpg"),
+            ("basmati", "/images/crops/basmati-rice.jpg"),
+            ("wheat", "/images/crops/wheat.jpg"),
+            ("groundnut", "/images/crops/groundnut.jpg"),
+            ("peanut", "/images/crops/groundnut.jpg"),
+            ("mustard oil", "/images/crops/mustard-oil.jpg"),
+            ("thomson", "/images/crops/green-grapes.jpg"),
+            ("grape", "/images/crops/green-grapes.jpg"),
+            ("soyabean", "/images/crops/soyabean-seeds.jpg"),
+            ("soybean", "/images/crops/soyabean-seeds.jpg"),
+        )
+        updated = False
+        for prod in db.query(Product).all():
+            current = prod.image_url or ""
+            if not current or any(uid in current for uid in legacy_unsplash_ids):
+                title_lower = (prod.title or "").lower()
+                for keyword, new_url in crop_image_rules:
+                    if keyword in title_lower and current != new_url:
+                        prod.image_url = new_url
+                        updated = True
+                        break
+        if updated:
             db.commit()
     finally:
         db.close()

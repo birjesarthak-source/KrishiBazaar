@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Edit3, Trash2, CheckCircle, Sprout } from 'lucide-react';
 import { farmerService } from '../shared/services/farmerService';
-import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../shared/services/api';
+import { resolveMediaUrl, getCropImageByName } from '../shared/services/api';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
 
@@ -79,7 +79,7 @@ export default function ManageCropsPage({ showToast }) {
       ) : (
         <div className="space-y-4">
           {crops.map((c) => {
-            const img = resolveMediaUrl(c.media?.find((m) => m.mediaType === 'IMAGE')?.mediaUrl);
+            const img = resolveMediaUrl(c.media?.find((m) => m.mediaType === 'IMAGE')?.mediaUrl, c.cropName);
             return (
               <div
                 key={c.id}
@@ -89,7 +89,7 @@ export default function ManageCropsPage({ showToast }) {
                   <img
                     src={img}
                     alt={c.cropName}
-                    onError={(e) => { e.currentTarget.src = FALLBACK_CROP_IMAGE; }}
+                    onError={(e) => { e.currentTarget.src = getCropImageByName(c.cropName); }}
                     className="w-20 h-20 rounded-2xl object-cover border border-slate-200 shrink-0"
                   />
                   <div>

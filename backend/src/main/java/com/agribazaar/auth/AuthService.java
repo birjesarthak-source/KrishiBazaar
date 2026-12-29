@@ -6,6 +6,7 @@ import com.agribazaar.common.DocumentValidationService;
 import com.agribazaar.common.FileStorageService;
 import com.agribazaar.common.ResourceNotFoundException;
 import com.agribazaar.config.JwtUtil;
+import com.agribazaar.config.SupabaseJwtService;
 import com.agribazaar.crop.CropListingRepository;
 import com.agribazaar.customer.Customer;
 import com.agribazaar.customer.CustomerRepository;
@@ -20,11 +21,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * Handles registration (Farmer & Customer), password authentication, password reset,
- * and platform landing-page statistics from live MySQL tables.
+ * Handles registration (Farmer & Customer), Supabase Auth Email OTP profile sync,
+ * legacy password authentication, password reset, and landing-page statistics.
  */
 @Service
 public class AuthService {
@@ -73,24 +76,88 @@ public class AuthService {
             MultipartFile supportingDocument,
             MultipartFile profilePhoto
     ) {
+        return registerFarmerInternal(req, supportingDocument, profilePhoto, null);
+    }
+
+    /**
+     * Completes Farmer registration after Supabase Auth confirms Email OTP verification.
+     * Identity (supabaseUserId & email) comes exclusively from the validated Supabase JWT.
+     */
+    @Transactional
+    public AuthResponse syncSupabaseFarmer(
+            SupabaseJwtService.VerifiedSupabaseUser supabaseUser,
+            RegisterFarmerRequest req,
+            MultipartFile supportingDocument,
+            MultipartFile profilePhoto
+    ) {
+        requireVerifiedSupabaseUser(supabaseUser);
+
+        var existingOpt = userRepository.findBySupabaseUserId(supabaseUser.supabaseUserId())
+                .or(() -> userRepository.findByEmailIgnoreCase(supabaseUser.email()));
+        if (existingOpt.isPresent()) {
+            User existing = existingOpt.get();
+            linkSupabaseIdentityIfMissing(existing, supabaseUser);
+            return buildAuthResponseForUser(existing, null, "SUPABASE");
+        }
+
+        // Enforce authoritative email from verified Supabase token
+        req.setEmail(supabaseUser.email());
+        return registerFarmerInternal(req, supportingDocument, profilePhoto, supabaseUser);
+    }
+
+    private AuthResponse registerFarmerInternal(
+            RegisterFarmerRequest req,
+            MultipartFile supportingDocument,
+            MultipartFile profilePhoto,
+            SupabaseJwtService.VerifiedSupabaseUser supabaseUser
+    ) {
         if (!req.getPassword().equals(req.getConfirmPassword())) {
             throw new BadRequestException("Password and confirm password do not match.");
         }
-        String mobile = req.getMobileNumber().trim();
-        if (userRepository.existsByMobileNumber(mobile)) {
+        String mobile = normalizeOptionalMobile(req.getMobileNumber());
+        if (supabaseUser == null && mobile == null) {
+            throw new BadRequestException("Mobile number is required.");
+        }
+        if (mobile != null && userRepository.existsByMobileNumber(mobile)) {
             throw new BadRequestException("A user with this mobile number already exists.");
         }
-        String email = (req.getEmail() != null && !req.getEmail().isBlank()) ? req.getEmail().trim() : null;
+
+        String email = (supabaseUser != null)
+                ? supabaseUser.email()
+                : ((req.getEmail() != null && !req.getEmail().isBlank()) ? req.getEmail().trim().toLowerCase() : null);
         if (email != null && userRepository.existsByEmailIgnoreCase(email)) {
             throw new BadRequestException("A user with this email already exists.");
+        }
+
+        if (supportingDocument == null || supportingDocument.isEmpty()) {
+            throw new BadRequestException("RTC document is mandatory. Please upload your RTC document (PDF, JPG, JPEG, or PNG, max 5 MB).");
+        }
+        var storedDoc = fileStorageService.storeDocument(supportingDocument);
+        var validation = documentValidationService.validateRtcDocument(
+                req.getFullName().trim(),
+                req.getState().trim(),
+                storedDoc.mimeType(),
+                storedDoc.sizeBytes()
+        );
+        if (!validation.formatCheckPassed()) {
+            throw new BadRequestException(validation.summary());
         }
 
         User user = new User();
         user.setFullName(req.getFullName().trim());
         user.setMobileNumber(mobile);
         user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
+        // Never duplicate Supabase credentials; password hash is only used for local password sign-in fallback
+        String passwordSource = (supabaseUser != null)
+                ? UUID.randomUUID().toString()
+                : req.getPassword();
+        user.setPasswordHash(passwordEncoder.encode(passwordSource));
         user.setRole(UserRole.FARMER);
+        if (supabaseUser != null) {
+            user.setSupabaseUserId(supabaseUser.supabaseUserId());
+            user.setEmailVerified(true);
+            user.setEmailVerifiedAt(Instant.now());
+        }
         user = userRepository.save(user);
 
         Farmer farmer = new Farmer();
@@ -110,37 +177,29 @@ public class AuthService {
 
         farmer = farmerRepository.save(farmer);
 
-        if (supportingDocument != null && !supportingDocument.isEmpty()) {
-            var storedDoc = fileStorageService.storeDocument(supportingDocument);
-            var validation = documentValidationService.validateSupportingDocument(
-                    req.getDocumentType(),
-                    req.getDocumentNumber(),
-                    user.getFullName(),
-                    farmer.getState(),
-                    storedDoc.mimeType(),
-                    storedDoc.sizeBytes()
-            );
+        FarmerDocument doc = new FarmerDocument();
+        doc.setFarmer(farmer);
+        doc.setDocumentType("RTC");
+        doc.setDocumentNumberMasked(validation.maskedNumber());
+        doc.setFileName(storedDoc.originalName());
+        doc.setFilePath(storedDoc.publicUrl());
+        doc.setFileSizeBytes(storedDoc.sizeBytes());
+        doc.setMimeType(storedDoc.mimeType());
+        doc.setFormatCheckPassed(validation.formatCheckPassed());
+        doc.setDetailsMatched(validation.detailsMatched());
+        doc.setVerificationStatus(validation.verificationStatus());
+        doc.setCheckSummary(validation.summary());
+        documentRepository.save(doc);
 
-            FarmerDocument doc = new FarmerDocument();
-            doc.setFarmer(farmer);
-            doc.setDocumentType(req.getDocumentType() != null ? req.getDocumentType() : "FARMER_ID");
-            doc.setDocumentNumberMasked(validation.maskedNumber());
-            doc.setFileName(storedDoc.originalName());
-            doc.setFilePath(storedDoc.publicUrl());
-            doc.setFileSizeBytes(storedDoc.sizeBytes());
-            doc.setMimeType(storedDoc.mimeType());
-            doc.setFormatCheckPassed(validation.formatCheckPassed());
-            doc.setDetailsMatched(validation.detailsMatched());
-            doc.setVerificationStatus(validation.verificationStatus());
-            doc.setCheckSummary(validation.summary());
-            documentRepository.save(doc);
+        farmer.setVerificationStatus(validation.verificationStatus());
+        farmer.setVerificationNotes(validation.summary());
+        farmerRepository.save(farmer);
 
-            farmer.setVerificationStatus(validation.verificationStatus());
-            farmer.setVerificationNotes(validation.summary());
-            farmerRepository.save(farmer);
-        }
+        String authProvider = (supabaseUser != null) ? "SUPABASE" : "LOCAL";
+        String token = (supabaseUser != null)
+                ? null
+                : jwtUtil.generateToken(user.getId(), user.getRole().name(), user.getFullName());
 
-        String token = jwtUtil.generateToken(user.getId(), user.getRole().name(), user.getFullName());
         return new AuthResponse(
                 token,
                 new AuthResponse.UserSummary(
@@ -152,21 +211,58 @@ public class AuthService {
                         user.getRole().name(),
                         farmer.getState(),
                         farmer.getDistrict(),
-                        farmer.getVerificationStatus()
+                        farmer.getVerificationStatus(),
+                        user.isEmailVerified(),
+                        authProvider
                 )
         );
     }
 
     @Transactional
     public AuthResponse registerCustomer(RegisterCustomerRequest req) {
+        return registerCustomerInternal(req, null);
+    }
+
+    /**
+     * Completes Customer registration after Supabase Auth confirms Email OTP verification.
+     * Identity (supabaseUserId & email) comes exclusively from the validated Supabase JWT.
+     */
+    @Transactional
+    public AuthResponse syncSupabaseCustomer(
+            SupabaseJwtService.VerifiedSupabaseUser supabaseUser,
+            RegisterCustomerRequest req
+    ) {
+        requireVerifiedSupabaseUser(supabaseUser);
+
+        var existingOpt = userRepository.findBySupabaseUserId(supabaseUser.supabaseUserId())
+                .or(() -> userRepository.findByEmailIgnoreCase(supabaseUser.email()));
+        if (existingOpt.isPresent()) {
+            User existing = existingOpt.get();
+            linkSupabaseIdentityIfMissing(existing, supabaseUser);
+            return buildAuthResponseForUser(existing, null, "SUPABASE");
+        }
+
+        req.setEmail(supabaseUser.email());
+        return registerCustomerInternal(req, supabaseUser);
+    }
+
+    private AuthResponse registerCustomerInternal(
+            RegisterCustomerRequest req,
+            SupabaseJwtService.VerifiedSupabaseUser supabaseUser
+    ) {
         if (!req.getPassword().equals(req.getConfirmPassword())) {
             throw new BadRequestException("Password and confirm password do not match.");
         }
-        String mobile = req.getMobileNumber().trim();
-        if (userRepository.existsByMobileNumber(mobile)) {
+        String mobile = normalizeOptionalMobile(req.getMobileNumber());
+        if (supabaseUser == null && mobile == null) {
+            throw new BadRequestException("Mobile number is required.");
+        }
+        if (mobile != null && userRepository.existsByMobileNumber(mobile)) {
             throw new BadRequestException("A user with this mobile number already exists.");
         }
-        String email = req.getEmail().trim();
+        String email = (supabaseUser != null)
+                ? supabaseUser.email()
+                : req.getEmail().trim().toLowerCase();
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new BadRequestException("A user with this email already exists.");
         }
@@ -175,8 +271,16 @@ public class AuthService {
         user.setFullName(req.getFullName().trim());
         user.setMobileNumber(mobile);
         user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
+        String passwordSource = (supabaseUser != null)
+                ? UUID.randomUUID().toString()
+                : req.getPassword();
+        user.setPasswordHash(passwordEncoder.encode(passwordSource));
         user.setRole(UserRole.CUSTOMER);
+        if (supabaseUser != null) {
+            user.setSupabaseUserId(supabaseUser.supabaseUserId());
+            user.setEmailVerified(true);
+            user.setEmailVerifiedAt(Instant.now());
+        }
         user = userRepository.save(user);
 
         Customer customer = new Customer();
@@ -186,7 +290,11 @@ public class AuthService {
         customer.setDistrict(req.getDistrict().trim());
         customer = customerRepository.save(customer);
 
-        String token = jwtUtil.generateToken(user.getId(), user.getRole().name(), user.getFullName());
+        String authProvider = (supabaseUser != null) ? "SUPABASE" : "LOCAL";
+        String token = (supabaseUser != null)
+                ? null
+                : jwtUtil.generateToken(user.getId(), user.getRole().name(), user.getFullName());
+
         return new AuthResponse(
                 token,
                 new AuthResponse.UserSummary(
@@ -198,9 +306,17 @@ public class AuthService {
                         user.getRole().name(),
                         customer.getState(),
                         customer.getDistrict(),
-                        "ACTIVE"
+                        "ACTIVE",
+                        user.isEmailVerified(),
+                        authProvider
                 )
         );
+    }
+
+    public AuthResponse.UserSummary getCurrentUserSummary(Long userId, String authProvider) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User account not found."));
+        return buildAuthResponseForUser(user, null, authProvider).user();
     }
 
     public AuthResponse login(LoginRequest req) {
@@ -209,12 +325,21 @@ public class AuthService {
                 .or(() -> userRepository.findByEmailIgnoreCase(id))
                 .orElseThrow(() -> new BadRequestException("Invalid mobile number/email or password."));
 
+        if (user.getSupabaseUserId() != null
+                && !user.getSupabaseUserId().isBlank()
+                && !user.isEmailVerified()) {
+            throw new BadRequestException("Please verify your email address before signing in.");
+        }
+
         if (!passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
             throw new BadRequestException("Invalid mobile number/email or password.");
         }
 
         String token = jwtUtil.generateToken(user.getId(), user.getRole().name(), user.getFullName());
+        return buildAuthResponseForUser(user, token, "LOCAL");
+    }
 
+    private AuthResponse buildAuthResponseForUser(User user, String token, String authProvider) {
         if (user.getRole() == UserRole.FARMER) {
             Farmer farmer = farmerRepository.findByUserId(user.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Farmer profile missing."));
@@ -229,7 +354,9 @@ public class AuthService {
                             user.getRole().name(),
                             farmer.getState(),
                             farmer.getDistrict(),
-                            farmer.getVerificationStatus()
+                            farmer.getVerificationStatus(),
+                            user.isEmailVerified(),
+                            authProvider
                     )
             );
         } else {
@@ -246,10 +373,43 @@ public class AuthService {
                             user.getRole().name(),
                             customer.getState(),
                             customer.getDistrict(),
-                            "ACTIVE"
+                            "ACTIVE",
+                            user.isEmailVerified(),
+                            authProvider
                     )
             );
         }
+    }
+
+    private void requireVerifiedSupabaseUser(SupabaseJwtService.VerifiedSupabaseUser supabaseUser) {
+        if (supabaseUser == null) {
+            throw new BadRequestException("Valid Supabase authentication token is required.");
+        }
+        if (!supabaseUser.emailVerified()) {
+            throw new BadRequestException("Email verification is required before completing registration.");
+        }
+    }
+
+    private void linkSupabaseIdentityIfMissing(User user, SupabaseJwtService.VerifiedSupabaseUser supabaseUser) {
+        boolean changed = false;
+        if (user.getSupabaseUserId() == null || user.getSupabaseUserId().isBlank()) {
+            user.setSupabaseUserId(supabaseUser.supabaseUserId());
+            changed = true;
+        }
+        if (!user.isEmailVerified()) {
+            user.setEmailVerified(true);
+            user.setEmailVerifiedAt(Instant.now());
+            changed = true;
+        }
+        if (changed) {
+            userRepository.save(user);
+        }
+    }
+
+    private String normalizeOptionalMobile(String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     @Transactional

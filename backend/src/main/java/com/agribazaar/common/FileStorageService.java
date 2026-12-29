@@ -19,6 +19,7 @@ import java.util.UUID;
 @Service
 public class FileStorageService {
 
+    private static final Set<String> ALLOWED_DOC_MIME = Set.of("application/pdf", "image/jpeg", "image/jpg", "image/png");
     private static final Set<String> ALLOWED_DOC_EXT = Set.of(".pdf", ".jpg", ".jpeg", ".png");
     private static final Set<String> ALLOWED_IMG_EXT = Set.of(".jpg", ".jpeg", ".png", ".webp");
     private static final Set<String> ALLOWED_VIDEO_EXT = Set.of(".mp4", ".webm", ".mov");
@@ -41,25 +42,26 @@ public class FileStorageService {
     }
 
     public StoredFile storeDocument(MultipartFile file) {
-        return store(file, "documents", ALLOWED_DOC_EXT, MAX_DOC_BYTES, "PDF, JPG, or PNG up to 5MB");
+        return store(file, "documents", ALLOWED_DOC_EXT, ALLOWED_DOC_MIME, MAX_DOC_BYTES, "PDF, JPG, JPEG, or PNG up to 5 MB");
     }
 
     public StoredFile storeCropImage(MultipartFile file) {
-        return store(file, "crops", ALLOWED_IMG_EXT, MAX_IMG_BYTES, "JPG, PNG, or WEBP up to 5MB");
+        return store(file, "crops", ALLOWED_IMG_EXT, null, MAX_IMG_BYTES, "JPG, PNG, or WEBP up to 5MB");
     }
 
     public StoredFile storeCropVideo(MultipartFile file) {
-        return store(file, "crops", ALLOWED_VIDEO_EXT, MAX_VIDEO_BYTES, "MP4, WEBM, or MOV up to 20MB");
+        return store(file, "crops", ALLOWED_VIDEO_EXT, null, MAX_VIDEO_BYTES, "MP4, WEBM, or MOV up to 20MB");
     }
 
     public StoredFile storeProfilePhoto(MultipartFile file) {
-        return store(file, "profiles", ALLOWED_IMG_EXT, MAX_IMG_BYTES, "JPG, PNG, or WEBP up to 5MB");
+        return store(file, "profiles", ALLOWED_IMG_EXT, null, MAX_IMG_BYTES, "JPG, PNG, or WEBP up to 5MB");
     }
 
     private StoredFile store(
             MultipartFile file,
             String subFolder,
             Set<String> allowedExt,
+            Set<String> allowedMime,
             long maxBytes,
             String ruleHint
     ) {
@@ -76,6 +78,13 @@ public class FileStorageService {
 
         if (!allowedExt.contains(ext)) {
             throw new BadRequestException("Unsupported file format '" + ext + "'. Allowed: " + ruleHint);
+        }
+
+        String contentType = file.getContentType() != null ? file.getContentType().trim().toLowerCase() : "";
+        if (allowedMime != null && !contentType.isEmpty()
+                && !"application/octet-stream".equals(contentType)
+                && !allowedMime.contains(contentType)) {
+            throw new BadRequestException("Unsupported file content type '" + contentType + "'. Allowed: " + ruleHint);
         }
 
         String safeFileName = UUID.randomUUID().toString().replace("-", "").substring(0, 12) + ext;

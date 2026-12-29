@@ -65,6 +65,7 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         seedCategories();
         seedDemoAccountsAndCrops();
+        refreshDemoCropImages();
         seedDemoMarketPrices();
         seedDemoDemandSignals();
     }
@@ -121,7 +122,7 @@ public class DataSeeder implements CommandLineRunner {
                 new BigDecimal("1400"), "kg", new BigDecimal("32"),
                 LocalDate.now().minusDays(2), "CONVENTIONAL",
                 "Firm, cured red onions graded directly at Lasalgaon farm gate.",
-                "https://images.unsplash.com/photo-1618512495648-f9048f6e637d?auto=format&fit=crop&w=900&q=80"
+                "/images/crops/red-onion.jpg"
         );
 
         CropListing tomato = saveCrop(
@@ -129,7 +130,7 @@ public class DataSeeder implements CommandLineRunner {
                 new BigDecimal("850"), "kg", new BigDecimal("26"),
                 LocalDate.now().minusDays(1), "ORGANIC",
                 "Vine-ripened Kolar tomatoes grown with zero synthetic sprays.",
-                "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=80"
+                "/images/crops/tomato.jpg"
         );
 
         saveCrop(
@@ -137,7 +138,7 @@ public class DataSeeder implements CommandLineRunner {
                 new BigDecimal("420"), "kg", new BigDecimal("240"),
                 LocalDate.now().minusDays(1), "ORGANIC",
                 "Naturally ripened orchard Alphonso mangoes packed in breathable crates.",
-                "https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&w=900&q=80"
+                "/images/crops/alphonso-mango.jpg"
         );
 
         saveCrop(
@@ -145,7 +146,7 @@ public class DataSeeder implements CommandLineRunner {
                 new BigDecimal("25"), "quintal", new BigDecimal("4200"),
                 LocalDate.now().minusDays(6), "ORGANIC",
                 "Long-grain aromatic Punjab Basmati rice cleaned and moisture-tested.",
-                "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=900&q=80"
+                "/images/crops/basmati-rice.jpg"
         );
 
         saveCrop(
@@ -153,7 +154,7 @@ public class DataSeeder implements CommandLineRunner {
                 new BigDecimal("40"), "quintal", new BigDecimal("2650"),
                 LocalDate.now().minusDays(8), "CONVENTIONAL",
                 "Plump golden wheat grains suitable for direct retail and flour mills.",
-                "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=900&q=80"
+                "/images/crops/wheat.jpg"
         );
 
         saveCrop(
@@ -161,7 +162,7 @@ public class DataSeeder implements CommandLineRunner {
                 new BigDecimal("600"), "kg", new BigDecimal("88"),
                 LocalDate.now().minusDays(4), "CONVENTIONAL",
                 "Sun-dried high-oil-content groundnut pods direct from Kolar farm.",
-                "https://images.unsplash.com/photo-1589927986089-35812388d1f4?auto=format&fit=crop&w=900&q=80"
+                "/images/crops/groundnut.jpg"
         );
 
         // Seed 2 starter enquiries for demo analytics & farmer/customer dashboards
@@ -185,6 +186,56 @@ public class DataSeeder implements CommandLineRunner {
         e2.setStatus("ACCEPTED");
         e2.setFarmerReply("Yes, morning 7 AM to 11 AM pickup available.");
         enquiryRepository.save(e2);
+    }
+
+    /**
+     * Replaces legacy/mismatched Unsplash demo placeholder URLs on already-seeded listings
+     * with accurate local crop images without touching custom farmer-uploaded media.
+     */
+    private void refreshDemoCropImages() {
+        List<CropListing> listings = listingRepository.findAll();
+        for (CropListing listing : listings) {
+            String targetImage = matchDemoCropImage(listing.getCropName());
+            if (targetImage == null) continue;
+            boolean changed = false;
+            for (CropMedia m : listing.getMedia()) {
+                if (!"IMAGE".equalsIgnoreCase(m.getMediaType())) continue;
+                String current = m.getMediaUrl();
+                boolean isLegacyPlaceholder = current == null
+                        || current.isBlank()
+                        || current.startsWith("https://images.unsplash.com/photo-1618512495648-f9048f6e637d")
+                        || current.startsWith("https://images.unsplash.com/photo-1592924357228-91a4daadcfea")
+                        || current.startsWith("https://images.unsplash.com/photo-1553279768-865429fa0078")
+                        || current.startsWith("https://images.unsplash.com/photo-1586201375761-83865001e31c")
+                        || current.startsWith("https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b")
+                        || current.startsWith("https://images.unsplash.com/photo-1589927986089-35812388d1f4")
+                        || current.startsWith("https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5")
+                        || current.startsWith("https://images.unsplash.com/photo-1537640538966-79f369143f8f")
+                        || current.startsWith("https://images.unsplash.com/photo-1540420773420-3366772f4999");
+                if (isLegacyPlaceholder && !targetImage.equals(current)) {
+                    m.setMediaUrl(targetImage);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                listingRepository.save(listing);
+            }
+        }
+    }
+
+    private String matchDemoCropImage(String cropName) {
+        if (cropName == null) return null;
+        String lower = cropName.toLowerCase();
+        if (lower.contains("red onion") || lower.contains("onion")) return "/images/crops/red-onion.jpg";
+        if (lower.contains("tomato")) return "/images/crops/tomato.jpg";
+        if (lower.contains("mango")) return "/images/crops/alphonso-mango.jpg";
+        if (lower.contains("basmati") || lower.contains("rice")) return "/images/crops/basmati-rice.jpg";
+        if (lower.contains("wheat")) return "/images/crops/wheat.jpg";
+        if (lower.contains("groundnut") || lower.contains("peanut")) return "/images/crops/groundnut.jpg";
+        if (lower.contains("mustard oil")) return "/images/crops/mustard-oil.jpg";
+        if (lower.contains("thomson") || lower.contains("green grape")) return "/images/crops/green-grapes.jpg";
+        if (lower.contains("soyabean") || lower.contains("soybean")) return "/images/crops/soyabean-seeds.jpg";
+        return null;
     }
 
     private Farmer createFarmerIfMissing(

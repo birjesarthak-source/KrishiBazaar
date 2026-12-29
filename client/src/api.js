@@ -26,18 +26,16 @@ export async function apiRequest(path, options = {}) {
   return data;
 }
 
-export function resolveImageUrl(url) {
-  if (!url) {
-    return 'https://images.unsplash.com/photo-1595974482597-4f82c4e0ddc8?auto=format&fit=crop&w=900&q=80';
-  }
-  if (url.startsWith('/uploads/')) {
-    return `${API_BASE}${url}`;
-  }
-  return url;
+import { resolveMediaUrl, getCropImageByName } from './shared/services/api';
+
+export function resolveImageUrl(url, cropName) {
+  return resolveMediaUrl(url, cropName);
 }
 
 export const FALLBACK_CROP_IMAGE =
-  'https://images.unsplash.com/photo-1595974482597-4f82c4e0ddc8?auto=format&fit=crop&w=900&q=80';
+  'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=900&q=80';
+
+export { getCropImageByName };
 
 export const CROP_IMAGE_PRESETS = [
   {

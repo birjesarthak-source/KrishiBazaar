@@ -7,6 +7,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -41,6 +42,12 @@ public class GlobalExceptionHandler {
         String firstMsg = errors.values().stream().findFirst().orElse("Validation failed");
         ApiResponse<Map<String, String>> body = new ApiResponse<>(false, firstMsg, errors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingPart(MissingServletRequestPartException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.fail("Required file upload '" + ex.getRequestPartName() + "' is missing."));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

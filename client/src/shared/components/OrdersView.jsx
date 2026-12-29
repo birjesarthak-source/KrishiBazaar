@@ -1,6 +1,6 @@
 import React from 'react';
 import { Package, Phone, MessageCircle, ShoppingBag, MapPin, CheckCircle } from 'lucide-react';
-import { resolveImageUrl, FALLBACK_CROP_IMAGE } from '../api';
+import { resolveImageUrl, getCropImageByName } from '../api';
 
 const STATUS_STEPS = ['Pending', 'Accepted', 'Dispatched', 'Completed'];
 
@@ -54,10 +54,10 @@ export default function OrdersView({ orders, onBrowseMarketplace }) {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <img
-                      src={resolveImageUrl(order.product_image)}
+                      src={resolveImageUrl(order.product_image, order.product_title)}
                       alt={order.product_title}
                       onError={(e) => {
-                        e.currentTarget.src = FALLBACK_CROP_IMAGE;
+                        e.currentTarget.src = getCropImageByName(order.product_title);
                       }}
                       className="w-16 h-16 rounded-2xl object-cover border border-slate-200 shrink-0"
                     />

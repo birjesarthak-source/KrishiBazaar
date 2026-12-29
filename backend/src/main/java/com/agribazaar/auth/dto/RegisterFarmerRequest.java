@@ -11,10 +11,10 @@ public class RegisterFarmerRequest {
     @NotBlank(message = "Full name is required")
     private String fullName;
 
-    @NotBlank(message = "Mobile number is required")
-    @Pattern(regexp = "^[6-9]\\d{9}$", message = "Enter a valid 10-digit Indian mobile number")
+    @Pattern(regexp = "^$|^[6-9]\\d{9}$", message = "Enter a valid 10-digit Indian mobile number")
     private String mobileNumber;
 
+    @NotBlank(message = "Email address is required")
     @Email(message = "Enter a valid email address")
     private String email;
 
@@ -40,8 +40,6 @@ public class RegisterFarmerRequest {
     private Double latitude;
     private Double longitude;
     private Boolean showExactLocation = false;
-    private String documentType = "FARMER_ID";
-    private String documentNumber;
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
@@ -78,10 +76,4 @@ public class RegisterFarmerRequest {
 
     public Boolean getShowExactLocation() { return showExactLocation; }
     public void setShowExactLocation(Boolean showExactLocation) { this.showExactLocation = showExactLocation; }
-
-    public String getDocumentType() { return documentType; }
-    public void setDocumentType(String documentType) { this.documentType = documentType; }
-
-    public String getDocumentNumber() { return documentNumber; }
-    public void setDocumentNumber(String documentNumber) { this.documentNumber = documentNumber; }
 }
