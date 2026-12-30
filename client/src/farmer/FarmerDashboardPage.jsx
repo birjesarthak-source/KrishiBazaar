@@ -7,10 +7,10 @@ import {
   Package,
   MessageSquare,
   Check,
+  CheckCircle2,
   X,
   Phone,
   ListChecks,
-  IndianRupee,
   MapPin,
   BarChart3,
 } from 'lucide-react';
@@ -56,18 +56,21 @@ export default function FarmerDashboardPage({ showToast }) {
     loadAll();
   }, []);
 
-  const revenueMetrics = useMemo(() => {
-    const completedRevenue = orders
-      .filter((o) => o.status === 'COMPLETED' || o.status === 'CONFIRMED' || o.status === 'READY_FOR_PICKUP')
-      .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
-    return { completedRevenue };
-  }, [orders]);
+  const visibleEnquiries = useMemo(
+    () => enquiries.filter((e) => e.status !== 'ACCEPTED'),
+    [enquiries]
+  );
 
   const handleEnquiryAction = async (id, status) => {
     const reply = status === 'ACCEPTED' ? 'Available for pickup. Please call to coordinate.' : 'Currently out of stock.';
     try {
       await farmerService.updateEnquiryStatus(id, { status, farmerReply: reply });
-      showToast(`Enquiry ${status.toLowerCase()}.`, 'success');
+      showToast(
+        status === 'ACCEPTED'
+          ? t('farmerDash.movedToPickup', 'Enquiry accepted and moved to Pickup Orders.')
+          : `Enquiry ${status.toLowerCase()}.`,
+        'success'
+      );
       loadAll();
     } catch (err) {
       showToast(err.message, 'error');
@@ -77,7 +80,12 @@ export default function FarmerDashboardPage({ showToast }) {
   const handleOrderAction = async (id, status) => {
     try {
       await farmerService.updateOrderStatus(id, status);
-      showToast(`Order updated to ${status}.`, 'success');
+      showToast(
+        status === 'COMPLETED'
+          ? t('farmerDash.pickupCompletedToast', 'Pickup marked completed. Available quantity and dashboard updated.')
+          : `Order updated to ${status}.`,
+        'success'
+      );
       loadAll();
     } catch (err) {
       showToast(err.message, 'error');
@@ -144,19 +152,16 @@ export default function FarmerDashboardPage({ showToast }) {
         </div>
       </div>
 
-      {/* KPI Cards including Live Order Revenue */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
           { label: t('farmerDash.totalListings'), val: dashboard?.totalListings ?? 0, tone: 'text-charcoal' },
           { label: t('farmerDash.available'), val: dashboard?.availableCrops ?? 0, tone: 'text-agri-700' },
           { label: t('farmerDash.soldLots'), val: dashboard?.soldCrops ?? 0, tone: 'text-agri-900' },
-          { label: t('farmerDash.enquiries'), val: dashboard?.pendingEnquiries ?? 0, tone: 'text-terracotta-600' },
-          { label: t('farmerDash.pendingOrders'), val: dashboard?.pendingOrders ?? 0, tone: 'text-earth-700' },
-          { label: t('farmerDash.orderRevenue'), val: `₹${Math.round(revenueMetrics.completedRevenue).toLocaleString('en-IN')}`, tone: 'text-agri-900', icon: IndianRupee },
         ].map((card) => (
-          <div key={card.label} className="bg-white rounded-2xl border border-line p-4 shadow-card">
-            <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">{card.label}</div>
-            <div className={`font-display text-2xl font-bold mt-1.5 truncate ${card.tone}`}>{card.val}</div>
+          <div key={card.label} className="bg-white rounded-2xl border border-line p-5 shadow-card">
+            <div className="text-[11px] font-bold text-sage-500 uppercase tracking-wider">{card.label}</div>
+            <div className={`font-display text-3xl font-bold mt-1.5 truncate ${card.tone}`}>{card.val}</div>
           </div>
         ))}
       </div>
@@ -209,13 +214,13 @@ export default function FarmerDashboardPage({ showToast }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
           <h3 className="font-display text-xl font-semibold text-charcoal flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-agri-700" /> {t('farmerDash.buyerEnquiries', { count: enquiries.length })}
+            <MessageSquare className="w-5 h-5 text-agri-700" /> {t('farmerDash.buyerEnquiries', { count: visibleEnquiries.length })}
           </h3>
-          {enquiries.length === 0 ? (
+          {visibleEnquiries.length === 0 ? (
             <p className="text-sm text-sage-500">{t('farmerDash.noEnquiries')}</p>
           ) : (
             <div className="space-y-3">
-              {enquiries.map((e) => (
+              {visibleEnquiries.map((e) => (
                 <div key={e.id} className="p-4 rounded-xl border border-line bg-cream space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -298,29 +303,36 @@ export default function FarmerDashboardPage({ showToast }) {
                       </span>
                       <p className="text-xs font-semibold text-agri-800">₹{o.totalAmount} · {t('farmerDash.orderNumber', { id: o.id })}</p>
                     </div>
-                    <span className="bg-agri-100 text-agri-900 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0">
-                      {t(`common.status.${o.status}`, o.status)}
-                    </span>
+                    {o.status === 'COMPLETED' ? (
+                      <span className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        {t('farmerDash.pickupCompleted', 'Pickup Completed')}
+                      </span>
+                    ) : (
+                      <span className="bg-agri-100 text-agri-900 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0">
+                        {t(`common.status.${o.status}`, o.status)}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-sage-600">
                     {o.customerName} ({o.customerMobile}) · {o.deliveryAddress}
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {o.status === 'PENDING' && (
-                      <button onClick={() => handleOrderAction(o.id, 'CONFIRMED')} className="bg-agri-900 text-ivory text-xs font-semibold px-4 py-1.5 rounded-full">
-                        {t('farmerDash.confirmOrder')}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {o.status === 'COMPLETED' ? (
+                      <div className="inline-flex items-center gap-1.5 text-emerald-700 text-xs font-semibold">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        {t('farmerDash.pickupCompleted', 'Pickup Completed')}
+                      </div>
+                    ) : o.status !== 'CANCELLED' ? (
+                      <button
+                        type="button"
+                        onClick={() => handleOrderAction(o.id, 'COMPLETED')}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-1.5 rounded-full inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {t('farmerDash.pickupCompleted', 'Pickup Completed')}
                       </button>
-                    )}
-                    {o.status === 'CONFIRMED' && (
-                      <button onClick={() => handleOrderAction(o.id, 'READY_FOR_PICKUP')} className="bg-earth-500 text-ivory text-xs font-semibold px-4 py-1.5 rounded-full">
-                        {t('farmerDash.readyForPickup')}
-                      </button>
-                    )}
-                    {o.status === 'READY_FOR_PICKUP' && (
-                      <button onClick={() => handleOrderAction(o.id, 'COMPLETED')} className="bg-agri-600 text-ivory text-xs font-semibold px-4 py-1.5 rounded-full">
-                        {t('farmerDash.markCompleted')}
-                      </button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               ))}

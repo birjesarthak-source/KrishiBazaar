@@ -104,7 +104,61 @@ public class OrderService {
         if (req.getFarmerReply() != null) {
             enquiry.setFarmerReply(req.getFarmerReply().trim());
         }
-        return toEnquiryDto(enquiryRepository.save(enquiry));
+        Enquiry saved = enquiryRepository.save(enquiry);
+        if ("ACCEPTED".equals(nextStatus)) {
+            createPickupOrderFromEnquiry(saved);
+        }
+        return toEnquiryDto(saved);
+    }
+
+    /**
+     * Converts an accepted enquiry into a Pickup Order (idempotently).
+     * Stock is deducted only when the farmer marks the pickup as COMPLETED.
+     */
+    @Transactional
+    public Order createPickupOrderFromEnquiry(Enquiry enquiry) {
+        String marker = "Enquiry #" + enquiry.getId();
+        List<Order> existingOrders = orderRepository.findByFarmerIdOrderByCreatedAtDesc(enquiry.getFarmer().getId());
+        for (Order existing : existingOrders) {
+            String notes = existing.getPickupNotes();
+            if (notes != null && (notes.equals(marker) || notes.startsWith(marker + " ") || notes.startsWith(marker + ":"))) {
+                return existing;
+            }
+        }
+
+        CropListing listing = enquiry.getCropListing();
+        BigDecimal agreedPrice = enquiry.getOfferedPricePerUnit() != null
+                && enquiry.getOfferedPricePerUnit().compareTo(BigDecimal.ZERO) > 0
+                ? enquiry.getOfferedPricePerUnit()
+                : listing.getPricePerUnit();
+        BigDecimal qty = enquiry.getRequestedQuantity();
+        BigDecimal total = agreedPrice.multiply(qty);
+
+        Customer customer = enquiry.getCustomer();
+        String address = (customer.getAddress() != null && !customer.getAddress().isBlank())
+                ? customer.getAddress().trim()
+                : (listing.getPickupAddress() != null && !listing.getPickupAddress().isBlank()
+                        ? listing.getPickupAddress().trim()
+                        : customer.getDistrict() + ", " + customer.getState());
+
+        Order order = new Order();
+        order.setCustomer(customer);
+        order.setFarmer(enquiry.getFarmer());
+        order.setTotalAmount(total);
+        order.setDeliveryAddress(address);
+        String reply = enquiry.getFarmerReply() != null ? enquiry.getFarmerReply().trim() : "";
+        order.setPickupNotes(reply.isEmpty() ? marker : marker + " - " + reply);
+        order.setStatus("READY_FOR_PICKUP");
+
+        OrderItem item = new OrderItem();
+        item.setOrder(order);
+        item.setCropListing(listing);
+        item.setQuantity(qty);
+        item.setUnitPrice(agreedPrice);
+        item.setSubtotal(total);
+        order.getItems().add(item);
+
+        return orderRepository.save(order);
     }
 
     @Transactional
@@ -137,15 +191,8 @@ public class OrderService {
         item.setSubtotal(subtotal);
         order.getItems().add(item);
 
-        BigDecimal remaining = listing.getQuantityAvailable().subtract(req.getQuantity());
-        listing.setQuantityAvailable(remaining);
-        if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
-            listing.setStatus("SOLD");
-        }
-        listingRepository.save(listing);
+        // Stock is deducted only when the farmer marks the pickup as COMPLETED.
         order = orderRepository.save(order);
-
-        recordDemandSignal(listing.getCropName(), listing.getFarmer().getState(), 0, req.getQuantity());
         return toOrderDto(order);
     }
 
@@ -191,16 +238,23 @@ public class OrderService {
         }
 
         String previousStatus = order.getStatus();
+        if ("COMPLETED".equalsIgnoreCase(previousStatus) && !"COMPLETED".equals(nextStatus)) {
+            throw new BadRequestException("A completed pickup order cannot be changed.");
+        }
         order.setStatus(nextStatus);
 
-        if ("CANCELLED".equals(nextStatus) && !"CANCELLED".equalsIgnoreCase(previousStatus)) {
+        if ("COMPLETED".equals(nextStatus) && !"COMPLETED".equalsIgnoreCase(previousStatus)) {
             for (OrderItem item : order.getItems()) {
                 CropListing listing = item.getCropListing();
-                listing.setQuantityAvailable(listing.getQuantityAvailable().add(item.getQuantity()));
-                if ("SOLD".equalsIgnoreCase(listing.getStatus())) {
-                    listing.setStatus("AVAILABLE");
+                BigDecimal remaining = listing.getQuantityAvailable().subtract(item.getQuantity());
+                if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
+                    listing.setQuantityAvailable(BigDecimal.ZERO);
+                    listing.setStatus("SOLD");
+                } else {
+                    listing.setQuantityAvailable(remaining);
                 }
                 listingRepository.save(listing);
+                recordDemandSignal(listing.getCropName(), listing.getFarmer().getState(), 0, item.getQuantity());
             }
         }
 

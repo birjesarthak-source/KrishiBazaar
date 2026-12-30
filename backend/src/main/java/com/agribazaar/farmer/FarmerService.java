@@ -5,6 +5,7 @@ import com.agribazaar.common.*;
 import com.agribazaar.crop.*;
 import com.agribazaar.crop.dto.CropDtos;
 import com.agribazaar.farmer.dto.FarmerDtos;
+import com.agribazaar.order.Order;
 import com.agribazaar.order.EnquiryRepository;
 import com.agribazaar.order.OrderRepository;
 import org.springframework.stereotype.Service;
@@ -165,16 +166,20 @@ public class FarmerService {
         List<CropListing> listings = listingRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId());
 
         long available = listings.stream().filter(c -> "AVAILABLE".equalsIgnoreCase(c.getStatus())).count();
-        long sold = listings.stream().filter(c -> "SOLD".equalsIgnoreCase(c.getStatus())).count();
+        long soldListings = listings.stream().filter(c -> "SOLD".equalsIgnoreCase(c.getStatus())).count();
         BigDecimal totalQty = listings.stream()
                 .filter(c -> "AVAILABLE".equalsIgnoreCase(c.getStatus()))
                 .map(CropListing::getQuantityAvailable)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        List<Order> farmerOrders = orderRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId());
+        long completedOrders = farmerOrders.stream()
+                .filter(o -> "COMPLETED".equalsIgnoreCase(o.getStatus()))
+                .count();
+        long sold = Math.max(completedOrders, soldListings);
         long pendingEnquiries = enquiryRepository.countByFarmerIdAndStatus(farmer.getId(), "PENDING");
-        long pendingOrders = orderRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId())
-                .stream()
-                .filter(o -> "PENDING".equalsIgnoreCase(o.getStatus()))
+        long pendingOrders = farmerOrders.stream()
+                .filter(o -> "PENDING".equalsIgnoreCase(o.getStatus()) || "READY_FOR_PICKUP".equalsIgnoreCase(o.getStatus()))
                 .count();
 
         List<FarmerDtos.CropQuantityStat> breakdown = listings.stream()

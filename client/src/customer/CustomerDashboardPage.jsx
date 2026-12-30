@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Heart, MessageSquare, Package, User, Clock, ArrowUpRight, MapPin } from 'lucide-react';
+import { Heart, MessageSquare, Package, User, Clock, ArrowUpRight, MapPin, CheckCircle2 } from 'lucide-react';
 import { customerService } from '../shared/services/customerService';
 import { negotiationService } from '../shared/services/negotiationService';
 import CropCard from '../shared/components/CropCard';
@@ -62,12 +62,18 @@ export default function CustomerDashboardPage({ showToast }) {
 
   if (loading) return <LoadingSpinner label={t('customerDash.loading')} />;
   if (error) {
-    return (
+    const visibleEnquiries = enquiries.filter((e) => e.status !== 'ACCEPTED');
+  const completedPickups = orders.filter((o) => o.status === 'COMPLETED').length;
+
+  return (
       <div className="max-w-6xl mx-auto p-6">
         <ErrorMessage message={error} onRetry={loadData} />
       </div>
     );
   }
+
+  const visibleEnquiries = enquiries.filter((e) => e.status !== 'ACCEPTED');
+  const completedPickups = orders.filter((o) => o.status === 'COMPLETED').length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -102,12 +108,15 @@ export default function CustomerDashboardPage({ showToast }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: t('customerDash.savedCrops'), value: favourites.length, icon: Heart, accent: 'text-terracotta-500 bg-terracotta-50' },
-          { label: t('customerDash.activeEnquiries'), value: enquiries.length, icon: MessageSquare, accent: 'text-agri-800 bg-agri-50' },
           { label: t('customerDash.pickupOrders'), value: orders.length, icon: Package, accent: 'text-earth-700 bg-earth-50' },
+          { label: t('customerDash.completedPickups', 'Completed Pickups'), value: completedPickups, icon: CheckCircle2, accent: 'text-emerald-700 bg-emerald-50' },
           { label: t('customerDash.recentlyViewed'), value: recentCrops.length, icon: Clock, accent: 'text-sage-700 bg-sand' },
         ].map((s) => {
           const Icon = s.icon;
-          return (
+          const visibleEnquiries = enquiries.filter((e) => e.status !== 'ACCEPTED');
+  const completedPickups = orders.filter((o) => o.status === 'COMPLETED').length;
+
+  return (
             <div key={s.label} className="bg-white rounded-2xl border border-line p-5 shadow-card flex items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-semibold text-sage-500 uppercase tracking-wider">{s.label}</div>
@@ -160,13 +169,13 @@ export default function CustomerDashboardPage({ showToast }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
           <h3 className="font-display text-xl font-semibold text-charcoal flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-agri-700" /> {t('customerDash.enquiriesCount', { count: enquiries.length })}
+            <MessageSquare className="w-5 h-5 text-agri-700" /> {t('customerDash.enquiriesCount', { count: visibleEnquiries.length })}
           </h3>
-          {enquiries.length === 0 ? (
+          {visibleEnquiries.length === 0 ? (
             <p className="text-sm text-sage-500">{t('customerDash.noEnquiries')}</p>
           ) : (
             <div className="space-y-3">
-              {enquiries.map((e) => (
+              {visibleEnquiries.map((e) => (
                 <div key={e.id} className="p-4 rounded-xl border border-line bg-cream space-y-1">
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-charcoal">{localizeCropName(e.cropName, lang)}</span>
@@ -232,9 +241,16 @@ export default function CustomerDashboardPage({ showToast }) {
                 <div key={o.id} className="p-4 rounded-xl border border-line bg-cream space-y-2">
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-charcoal">{t('farmerDash.orderNumber', { id: o.id })} · ₹{o.totalAmount}</span>
-                    <span className="bg-agri-100 text-agri-900 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
-                      {t(`common.status.${o.status}`, o.status)}
-                    </span>
+                    {o.status === 'COMPLETED' ? (
+                      <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        {t('farmerDash.pickupCompleted', 'Pickup Completed')}
+                      </span>
+                    ) : (
+                      <span className="bg-agri-100 text-agri-900 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                        {t(`common.status.${o.status}`, o.status)}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-sage-700 font-medium">
                     {localizeCropName(o.items?.[0]?.cropName, lang)} ({o.items?.[0]?.quantity} {localizeUnit(o.items?.[0]?.unit, lang)}) · {o.farmerName} ({o.farmerMobile})

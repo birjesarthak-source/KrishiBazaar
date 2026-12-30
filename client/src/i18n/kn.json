@@ -353,7 +353,10 @@
     "orderNumber": "ಆರ್ಡರ್ #{{id}}",
     "confirmOrder": "ಆರ್ಡರ್ ದೃಢೀಕರಿಸಿ",
     "readyForPickup": "ಪಡೆಯಲು ಸಿದ್ಧವಿದೆ",
-    "markCompleted": "ಪೂರ್ಣಗೊಂಡಿದೆ ಎಂದು ಗುರುತಿಸಿ"
+    "markCompleted": "ಪೂರ್ಣಗೊಂಡಿದೆ ಎಂದು ಗುರುತಿಸಿ",
+    "pickupCompleted": "ಪಿಕ್-ಅಪ್ ಪೂರ್ಣಗೊಂಡಿದೆ",
+    "movedToPickup": "ವಿಚಾರಣೆಯನ್ನು ಅಂಗೀಕರಿಸಿ ಪಿಕ್-ಅಪ್ ಆರ್ಡರ್‌ಗಳಿಗೆ ಸ್ಥಳಾಂತರಿಸಲಾಗಿದೆ.",
+    "pickupCompletedToast": "ಪಿಕ್-ಅಪ್ ಪೂರ್ಣಗೊಂಡಿದೆ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ. ಲಭ್ಯವಿರುವ ಪ್ರಮಾಣ ಮತ್ತು ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ನವೀಕರಿಸಲಾಗಿದೆ."
   },
 
   "manageCropsPage": {
@@ -420,6 +423,7 @@
     "savedCrops": "ಉಳಿಸಿದ ಬೆಳೆಗಳು",
     "activeEnquiries": "ಸಕ್ರಿಯ ವಿಚಾರಣೆಗಳು",
     "pickupOrders": "ಪಿಕ್-ಅಪ್ ಆರ್ಡರ್‌ಗಳು",
+    "completedPickups": "ಪೂರ್ಣಗೊಂಡ ಪಿಕ್-ಅಪ್‌ಗಳು",
     "recentlyViewed": "ಇತ್ತೀಚೆಗೆ ನೋಡಿದವು",
     "savedHarvests": "ಉಳಿಸಿದ ಬೆಳೆಗಳು",
     "findMore": "ಇನ್ನಷ್ಟು ಹುಡುಕಿ →",

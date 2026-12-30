@@ -353,7 +353,10 @@
     "orderNumber": "Order #{{id}}",
     "confirmOrder": "Confirm Order",
     "readyForPickup": "Ready for Pickup",
-    "markCompleted": "Mark Completed"
+    "markCompleted": "Mark Completed",
+    "pickupCompleted": "Pickup Completed",
+    "movedToPickup": "Enquiry accepted and moved to Pickup Orders.",
+    "pickupCompletedToast": "Pickup marked completed. Available quantity and dashboard updated."
   },
 
   "manageCropsPage": {
@@ -420,6 +423,7 @@
     "savedCrops": "Saved Crops",
     "activeEnquiries": "Active Enquiries",
     "pickupOrders": "Pickup Orders",
+    "completedPickups": "Completed Pickups",
     "recentlyViewed": "Recently Viewed",
     "savedHarvests": "Saved Harvests",
     "findMore": "Find more →",

@@ -25,15 +25,18 @@ public class NegotiationController {
     private final EnquiryRepository enquiryRepository;
     private final NegotiationEventRepository eventRepository;
     private final NotificationRepository notificationRepository;
+    private final OrderService orderService;
 
     public NegotiationController(
             EnquiryRepository enquiryRepository,
             NegotiationEventRepository eventRepository,
-            NotificationRepository notificationRepository
+            NotificationRepository notificationRepository,
+            OrderService orderService
     ) {
         this.enquiryRepository = enquiryRepository;
         this.eventRepository = eventRepository;
         this.notificationRepository = notificationRepository;
+        this.orderService = orderService;
     }
 
     @PostMapping("/api/enquiries/{id}/counter")
@@ -118,6 +121,9 @@ public class NegotiationController {
             e.setOfferedPricePerUnit(e.getCounterPricePerUnit());
         }
         enquiryRepository.save(e);
+        if ("ACCEPT".equals(action)) {
+            orderService.createPickupOrderFromEnquiry(e);
+        }
 
         recordEvent(e.getId(), user.userId(), "CUSTOMER", action, e.getOfferedPricePerUnit(), e.getRequestedQuantity(), note);
         notifyUser(
