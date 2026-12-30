@@ -209,3 +209,32 @@ export async function signOutSupabase() {
     // Ignore signOut network errors when clearing local state
   }
 }
+
+/**
+ * Uploads a crop image or video directly to the permanent public Supabase Storage bucket 'crop-media'.
+ * Returns the permanent CDN public URL so uploaded media never disappears on serverless restarts.
+ */
+export async function uploadCropMediaToStorage(file, folder = 'crops') {
+  const client = requireSupabase();
+  if (!file) throw new Error('No media file selected.');
+  const rawName = (file.name || 'upload.jpg').split('/').pop().split('\\').pop();
+  const dot = rawName.lastIndexOf('.');
+  const ext = dot >= 0 ? rawName.substring(dot).toLowerCase().replace(/[^a-z0-9.]/g, '') : '.jpg';
+  const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.mp4', '.webm', '.mov'].includes(ext) ? ext : '.jpg';
+  const randomPart = Math.random().toString(36).slice(2, 10);
+  const path = `${folder}/${Date.now()}-${randomPart}${safeExt}`;
+
+  const { error } = await client.storage.from('crop-media').upload(path, file, {
+    contentType: file.type || (safeExt === '.mp4' ? 'video/mp4' : 'image/jpeg'),
+    cacheControl: '31536000',
+    upsert: false,
+  });
+  if (error) {
+    throw new Error(`Media upload failed: ${error.message}`);
+  }
+  const { data } = client.storage.from('crop-media').getPublicUrl(path);
+  if (!data?.publicUrl) {
+    throw new Error('Could not generate permanent URL for uploaded media.');
+  }
+  return data.publicUrl;
+}

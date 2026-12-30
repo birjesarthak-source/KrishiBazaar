@@ -8,6 +8,7 @@ import { analyticsService } from '../shared/services/analyticsService';
 import { useGeolocation } from '../shared/hooks/useGeolocation';
 import { useAuth } from '../shared/hooks/useAuth';
 import { localizeCropName, localizeUnit } from '../i18n/localizeData';
+import { isSupabaseConfigured, uploadCropMediaToStorage } from '../supabase/supabaseClient';
 
 const MAX_UPLOAD_TOTAL_BYTES = 4 * 1024 * 1024; // Stay under Vercel 4.5 MB request body limit
 
@@ -204,6 +205,22 @@ export default function AddCropPage({ showToast }) {
     setSubmitting(true);
     try {
       if (isEdit) {
+        const uploadedImageUrls = [];
+        if (isSupabaseConfigured && imageFiles.length > 0) {
+          const preparedImages = await Promise.all(imageFiles.map((file) => compressCropImage(file)));
+          for (const file of preparedImages) {
+            uploadedImageUrls.push(await uploadCropMediaToStorage(file, 'crops'));
+          }
+        }
+        let uploadedVideoUrl = form.videoUrl || null;
+        if (isSupabaseConfigured && videoFile) {
+          uploadedVideoUrl = await uploadCropMediaToStorage(videoFile, 'crops');
+        }
+        const finalImageUrls = [
+          ...uploadedImageUrls,
+          ...(form.imageUrlText ? [form.imageUrlText] : []),
+        ];
+
         await farmerService.updateCrop(id, {
           cropName: form.cropName.trim(),
           categoryName: form.categoryName,
@@ -211,7 +228,7 @@ export default function AddCropPage({ showToast }) {
           quantityAvailable: Number(form.quantityAvailable),
           unit: form.unit,
           pricePerUnit: Number(form.pricePerUnit),
-          harvestDate: form.harvestDate,
+          harvestDate: form.harvestDate || new Date().toISOString().split('T')[0],
           expectedAvailabilityDate: form.expectedAvailabilityDate || null,
           cultivationType: form.cultivationType,
           description: form.description,
@@ -219,20 +236,33 @@ export default function AddCropPage({ showToast }) {
           contactPhone: form.contactPhone,
           latitude: form.latitude ? Number(form.latitude) : null,
           longitude: form.longitude ? Number(form.longitude) : null,
-          imageUrls: form.imageUrlText ? [form.imageUrlText] : [],
-          videoUrl: form.videoUrl || null,
+          imageUrls: finalImageUrls,
+          videoUrl: uploadedVideoUrl,
         });
         showToast('Crop listing updated!', 'success');
       } else {
         const preparedImages = await Promise.all(imageFiles.map((file) => compressCropImage(file)));
-        const totalBytes =
-          preparedImages.reduce((sum, f) => sum + (f?.size || 0), 0) + (videoFile?.size || 0);
-        if (totalBytes > MAX_UPLOAD_TOTAL_BYTES) {
-          const msg = 'Total photo/video size must be under 4 MB. Please select smaller files or paste a media URL.';
-          setSubmitError(msg);
-          showToast(msg, 'error');
-          setSubmitting(false);
-          return;
+        const uploadedImageUrls = [];
+        let uploadedVideoUrl = form.videoUrl || null;
+
+        if (isSupabaseConfigured && (preparedImages.length > 0 || videoFile)) {
+          // Upload directly to permanent Supabase Storage so photos never vanish on serverless restarts
+          for (const file of preparedImages) {
+            uploadedImageUrls.push(await uploadCropMediaToStorage(file, 'crops'));
+          }
+          if (videoFile) {
+            uploadedVideoUrl = await uploadCropMediaToStorage(videoFile, 'crops');
+          }
+        } else {
+          const totalBytes =
+            preparedImages.reduce((sum, f) => sum + (f?.size || 0), 0) + (videoFile?.size || 0);
+          if (totalBytes > MAX_UPLOAD_TOTAL_BYTES) {
+            const msg = 'Total photo/video size must be under 4 MB. Please select smaller files or paste a media URL.';
+            setSubmitError(msg);
+            showToast(msg, 'error');
+            setSubmitting(false);
+            return;
+          }
         }
 
         const fd = new FormData();
@@ -242,18 +272,24 @@ export default function AddCropPage({ showToast }) {
         fd.append('quantityAvailable', form.quantityAvailable);
         fd.append('unit', form.unit);
         fd.append('pricePerUnit', form.pricePerUnit);
-        fd.append('harvestDate', form.harvestDate);
-        if (form.expectedAvailabilityDate) fd.append('expectedAvailabilityDate', form.expectedAvailabilityDate);
+        fd.append('harvestDate', form.harvestDate || new Date().toISOString().split('T')[0]);
         fd.append('cultivationType', form.cultivationType);
         fd.append('description', form.description);
         if (form.pickupAddress) fd.append('pickupAddress', form.pickupAddress);
         if (form.contactPhone) fd.append('contactPhone', form.contactPhone);
         if (form.latitude) fd.append('latitude', form.latitude);
         if (form.longitude) fd.append('longitude', form.longitude);
-        if (form.imageUrlText) fd.append('imageUrls', form.imageUrlText);
-        if (form.videoUrl) fd.append('videoUrl', form.videoUrl);
-        preparedImages.forEach((file) => fd.append('images', file));
-        if (videoFile) fd.append('video', videoFile);
+
+        if (isSupabaseConfigured) {
+          uploadedImageUrls.forEach((url) => fd.append('imageUrls', url));
+          if (form.imageUrlText) fd.append('imageUrls', form.imageUrlText);
+          if (uploadedVideoUrl) fd.append('videoUrl', uploadedVideoUrl);
+        } else {
+          if (form.imageUrlText) fd.append('imageUrls', form.imageUrlText);
+          if (form.videoUrl) fd.append('videoUrl', form.videoUrl);
+          preparedImages.forEach((file) => fd.append('images', file));
+          if (videoFile) fd.append('video', videoFile);
+        }
 
         await farmerService.createCropMultipart(fd);
         showToast('Crop listing published to marketplace!', 'success');
@@ -288,12 +324,6 @@ export default function AddCropPage({ showToast }) {
     const price = Number(form.pricePerUnit);
     if (!form.pricePerUnit || Number.isNaN(price) || price <= 0) {
       const msg = 'Please enter a valid selling price greater than 0.';
-      setSubmitError(msg);
-      showToast(msg, 'error');
-      return;
-    }
-    if (!form.harvestDate) {
-      const msg = 'Please select the harvest date.';
       setSubmitError(msg);
       showToast(msg, 'error');
       return;
@@ -498,27 +528,7 @@ export default function AddCropPage({ showToast }) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.harvestDateReq')}</label>
-              <input
-                type="date"
-                required
-                value={form.harvestDate}
-                onChange={(e) => setForm({ ...form, harvestDate: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.expectedAvailability')}</label>
-              <input
-                type="date"
-                value={form.expectedAvailabilityDate}
-                onChange={(e) => setForm({ ...form, expectedAvailabilityDate: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
-              />
-            </div>
-          </div>
+          {/* Date inputs removed per product simplification; backend defaults harvestDate to today */}
 
           <div>
             <div className="flex items-center justify-between mb-1">

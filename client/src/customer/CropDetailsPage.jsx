@@ -9,7 +9,6 @@ import {
   Calendar,
   Leaf,
   ShieldCheck,
-  ShoppingBag,
   MessageSquare,
 } from 'lucide-react';
 import { cropService } from '../shared/services/cropService';
@@ -33,14 +32,9 @@ export default function CropDetailsPage({ showToast }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [actionMode, setActionMode] = useState('enquiry'); // 'enquiry' | 'order'
   const [enqQty, setEnqQty] = useState('10');
   const [enqOffer, setEnqOffer] = useState('');
   const [enqMessage, setEnqMessage] = useState('');
-
-  const [orderQty, setOrderQty] = useState('10');
-  const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [pickupNotes, setPickupNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -79,30 +73,6 @@ export default function CropDetailsPage({ showToast }) {
       });
       showToast('Enquiry sent directly to the farmer!', 'success');
       setEnqMessage('');
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handlePlaceOrder = async (e) => {
-    e.preventDefault();
-    if (!isAuthenticated || !isCustomer) {
-      showToast('Please log in as a Customer to place a pickup order.', 'info');
-      navigate('/login?role=CUSTOMER');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await customerService.createOrder({
-        cropListingId: crop.id,
-        quantity: Number(orderQty),
-        deliveryAddress,
-        pickupNotes,
-      });
-      showToast('Pickup order placed! Coordinate pickup directly with the farmer (no online payment).', 'success');
-      navigate('/customer/dashboard');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -281,125 +251,58 @@ export default function CropDetailsPage({ showToast }) {
             </div>
           </div>
 
-          {/* Enquiry / Direct Pickup Order Panel */}
+          {/* Send Enquiry Panel */}
           <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
-            <div className="grid grid-cols-2 gap-1.5 bg-sand p-1 rounded-full">
-              <button
-                type="button"
-                onClick={() => setActionMode('enquiry')}
-                className={`py-2 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                  actionMode === 'enquiry' ? 'bg-white text-agri-900 shadow-sm' : 'text-sage-600'
-                }`}
-              >
-                <MessageSquare className="w-3.5 h-3.5" /> {t('cropDetails.sendEnquiryTab')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActionMode('order')}
-                className={`py-2 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                  actionMode === 'order' ? 'bg-white text-agri-900 shadow-sm' : 'text-sage-600'
-                }`}
-              >
-                <ShoppingBag className="w-3.5 h-3.5" /> {t('cropDetails.pickupOrderTab')}
-              </button>
-            </div>
+            <h2 className="font-display text-lg font-semibold text-agri-900 flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-agri-700" /> {t('cropDetails.sendEnquiryTab')}
+            </h2>
 
-            {actionMode === 'enquiry' ? (
-              <form onSubmit={handleSendEnquiry} className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                      {t('cropDetails.requiredQty', { unit: crop.unit })}
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      step="any"
-                      value={enqQty}
-                      onChange={(e) => setEnqQty(e.target.value)}
-                      className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                      {t('cropDetails.offerPrice', { unit: crop.unit })}
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="any"
-                      value={enqOffer}
-                      onChange={(e) => setEnqOffer(e.target.value)}
-                      className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
-                    />
-                  </div>
-                </div>
-                <textarea
-                  rows="2"
-                  required
-                  placeholder={t('cropDetails.enquiryPlaceholder')}
-                  value={enqMessage}
-                  onChange={(e) => setEnqMessage(e.target.value)}
-                  className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
-                />
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full bg-agri-900 hover:bg-agri-800 text-ivory font-semibold py-3 rounded-full text-sm transition-colors"
-                >
-                  {submitting ? t('cropDetails.sending') : t('cropDetails.sendEnquiryBtn')}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handlePlaceOrder} className="space-y-3">
+            <form onSubmit={handleSendEnquiry} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                    {t('cropDetails.orderQty', { unit: crop.unit })}
+                    {t('cropDetails.requiredQty', { unit: crop.unit })}
                   </label>
                   <input
                     type="number"
                     required
-                    min="0.5"
-                    max={crop.quantityAvailable}
+                    min="1"
                     step="any"
-                    value={orderQty}
-                    onChange={(e) => setOrderQty(e.target.value)}
+                    value={enqQty}
+                    onChange={(e) => setEnqQty(e.target.value)}
                     className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
                   />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                    {t('cropDetails.deliveryAddress')}
+                    {t('cropDetails.offerPrice', { unit: crop.unit })}
                   </label>
                   <input
-                    type="text"
-                    required
-                    placeholder={t('cropDetails.addressPlaceholder')}
-                    value={deliveryAddress}
-                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                    type="number"
+                    min="1"
+                    step="any"
+                    value={enqOffer}
+                    onChange={(e) => setEnqOffer(e.target.value)}
                     className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
                   />
                 </div>
-                <input
-                  type="text"
-                  placeholder={t('cropDetails.pickupNotesPlaceholder')}
-                  value={pickupNotes}
-                  onChange={(e) => setPickupNotes(e.target.value)}
-                  className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
-                />
-                <div className="text-xs font-semibold text-agri-900 bg-agri-50 border border-agri-100 rounded-xl p-3">
-                  {t('cropDetails.estimatedTotal')} <strong>₹{((Number(orderQty) || 0) * Number(crop.pricePerUnit || 0)).toLocaleString('en-IN')}</strong> · {t('cropDetails.directPickupNote')}
-                </div>
-                <button
-                  type="submit"
-                  disabled={submitting || crop.status !== 'AVAILABLE'}
-                  className="w-full bg-terracotta-500 hover:bg-terracotta-600 text-ivory font-semibold py-3 rounded-full text-sm transition-colors"
-                >
-                  {submitting ? t('cropDetails.submitting') : t('cropDetails.placeOrderBtn')}
-                </button>
-              </form>
-            )}
+              </div>
+              <textarea
+                rows="2"
+                required
+                placeholder={t('cropDetails.enquiryPlaceholder')}
+                value={enqMessage}
+                onChange={(e) => setEnqMessage(e.target.value)}
+                className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
+              />
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full bg-agri-900 hover:bg-agri-800 text-ivory font-semibold py-3 rounded-full text-sm transition-colors"
+              >
+                {submitting ? t('cropDetails.sending') : t('cropDetails.sendEnquiryBtn')}
+              </button>
+            </form>
           </div>
         </div>
       </div>
