@@ -131,6 +131,7 @@ public class SupabaseJwtService {
 
             return new VerifiedSupabaseUser(sub.trim(), email.trim().toLowerCase(), emailVerified, fullName);
         } catch (Exception ex) {
+            log.warn("Supabase JWT verification failed: {}", ex.getMessage());
             return null;
         }
     }

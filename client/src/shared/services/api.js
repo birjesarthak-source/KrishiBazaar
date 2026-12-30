@@ -14,7 +14,10 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('kb_token');
-  if (token) {
+  const existingAuth = config.headers?.get
+    ? config.headers.get('Authorization')
+    : (config.headers?.Authorization || config.headers?.authorization);
+  if (token && !existingAuth) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
