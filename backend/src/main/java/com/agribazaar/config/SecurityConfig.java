@@ -46,7 +46,11 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(allowedOrigins);
+        java.util.List<String> patterns = new java.util.ArrayList<>(allowedOrigins);
+        if (!patterns.contains("https://krishi-bazaar-*.vercel.app")) {
+            patterns.add("https://krishi-bazaar-*.vercel.app");
+        }
+        config.setAllowedOriginPatterns(patterns);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
