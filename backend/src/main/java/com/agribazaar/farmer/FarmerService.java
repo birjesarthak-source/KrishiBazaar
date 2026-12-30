@@ -346,37 +346,46 @@ public class FarmerService {
 
     private void applyListingFields(CropListing listing, FarmerDtos.CropListingRequest req, Farmer farmer) {
         String cleanCropName = req.getCropName().trim();
-        String unit = req.getUnit() != null ? req.getUnit().trim().toLowerCase() : "kg";
-        BigDecimal maxAllowed = analyticsService.getMaxAllowedPriceForCrop(cleanCropName, unit);
-        if (maxAllowed != null && req.getPricePerUnit() != null && req.getPricePerUnit().compareTo(maxAllowed) > 0) {
-            throw new BadRequestException(
-                    "Price per " + unit + " cannot exceed the current maximum market price of ₹" + maxAllowed + " for " + cleanCropName + "."
-            );
-        }
+        String unit = (req.getUnit() != null && !req.getUnit().isBlank()) ? req.getUnit().trim().toLowerCase() : "kg";
 
         listing.setCropName(cleanCropName);
-        listing.setVariety(req.getVariety() != null ? req.getVariety().trim() : null);
+        listing.setVariety((req.getVariety() != null && !req.getVariety().isBlank()) ? req.getVariety().trim() : null);
         listing.setQuantityAvailable(req.getQuantityAvailable());
         listing.setUnit(unit);
         listing.setPricePerUnit(req.getPricePerUnit());
-        listing.setHarvestDate(req.getHarvestDate());
+        listing.setHarvestDate(req.getHarvestDate() != null ? req.getHarvestDate() : java.time.LocalDate.now());
         listing.setExpectedAvailabilityDate(req.getExpectedAvailabilityDate());
-        listing.setCultivationType(req.getCultivationType() != null ? req.getCultivationType().toUpperCase() : "CONVENTIONAL");
+        listing.setCultivationType(
+                (req.getCultivationType() != null && !req.getCultivationType().isBlank())
+                        ? req.getCultivationType().trim().toUpperCase()
+                        : "CONVENTIONAL"
+        );
         listing.setDescription(req.getDescription() != null ? req.getDescription().trim() : "");
+
+        String fallbackAddress = (farmer.getFarmAddress() != null && !farmer.getFarmAddress().isBlank())
+                ? farmer.getFarmAddress().trim()
+                : String.join(", ",
+                        java.util.stream.Stream.of(farmer.getVillage(), farmer.getDistrict(), farmer.getState())
+                                .filter(s -> s != null && !s.isBlank())
+                                .toList());
         listing.setPickupAddress(
                 (req.getPickupAddress() != null && !req.getPickupAddress().isBlank())
                         ? req.getPickupAddress().trim()
-                        : farmer.getFarmAddress()
+                        : (fallbackAddress.isBlank() ? "Farm pickup" : fallbackAddress)
         );
+
+        String fallbackPhone = (farmer.getUser() != null && farmer.getUser().getMobileNumber() != null && !farmer.getUser().getMobileNumber().isBlank())
+                ? farmer.getUser().getMobileNumber().trim()
+                : "On request";
         listing.setContactPhone(
                 (req.getContactPhone() != null && !req.getContactPhone().isBlank())
                         ? req.getContactPhone().trim()
-                        : farmer.getUser().getMobileNumber()
+                        : fallbackPhone
         );
         listing.setLatitude(req.getLatitude() != null ? req.getLatitude() : farmer.getLatitude());
         listing.setLongitude(req.getLongitude() != null ? req.getLongitude() : farmer.getLongitude());
         if (req.getStatus() != null && !req.getStatus().isBlank()) {
-            listing.setStatus(req.getStatus().toUpperCase());
+            listing.setStatus(req.getStatus().trim().toUpperCase());
         }
     }
 }

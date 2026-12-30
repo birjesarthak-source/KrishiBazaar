@@ -9,6 +9,55 @@ import { useGeolocation } from '../shared/hooks/useGeolocation';
 import { useAuth } from '../shared/hooks/useAuth';
 import { localizeCropName, localizeUnit } from '../i18n/localizeData';
 
+const MAX_UPLOAD_TOTAL_BYTES = 4 * 1024 * 1024; // Stay under Vercel 4.5 MB request body limit
+
+async function compressCropImage(file) {
+  if (!file || !file.type?.startsWith('image/') || file.size <= 350 * 1024) {
+    return file;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const maxDim = 1280;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(url);
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+            } else {
+              const baseName = (file.name || 'crop').replace(/\.[^.]+$/, '');
+              resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+            }
+          },
+          'image/jpeg',
+          0.82
+        );
+      } catch {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
 export default function AddCropPage({ showToast }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'kn' ? 'kn' : 'en';
@@ -161,6 +210,15 @@ export default function AddCropPage({ showToast }) {
         });
         showToast('Crop listing updated!', 'success');
       } else {
+        const preparedImages = await Promise.all(imageFiles.map((file) => compressCropImage(file)));
+        const totalBytes =
+          preparedImages.reduce((sum, f) => sum + (f?.size || 0), 0) + (videoFile?.size || 0);
+        if (totalBytes > MAX_UPLOAD_TOTAL_BYTES) {
+          showToast('Total photo/video size must be under 4 MB. Please select smaller files or paste a media URL.', 'error');
+          setSubmitting(false);
+          return;
+        }
+
         const fd = new FormData();
         fd.append('cropName', form.cropName);
         fd.append('categoryName', form.categoryName);
@@ -178,7 +236,7 @@ export default function AddCropPage({ showToast }) {
         if (form.longitude) fd.append('longitude', form.longitude);
         if (form.imageUrlText) fd.append('imageUrls', form.imageUrlText);
         if (form.videoUrl) fd.append('videoUrl', form.videoUrl);
-        imageFiles.forEach((file) => fd.append('images', file));
+        preparedImages.forEach((file) => fd.append('images', file));
         if (videoFile) fd.append('video', videoFile);
 
         await farmerService.createCropMultipart(fd);
@@ -512,7 +570,7 @@ export default function AddCropPage({ showToast }) {
 
           <button
             type="submit"
-            disabled={submitting || isAboveMax}
+            disabled={submitting}
             className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-editorial text-sm transition-colors"
           >
             {submitting ? t('addCropPage.saving') : isEdit ? t('addCropPage.updateBtn') : t('addCropPage.publishBtn')}
