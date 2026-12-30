@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import KrishiLogo from './KrishiLogo';
+import NotificationBell from './NotificationBell';
 
 export default function Navbar({ onToggleVoice, voiceOpen }) {
   const { user, isAuthenticated, isFarmer, isCustomer, isAdmin, logout } = useAuth();
@@ -85,7 +86,9 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
           </button>
 
           {isAuthenticated ? (
-            <div className="flex items-center gap-2 bg-white border border-line pl-1.5 pr-2 py-1 rounded-full">
+            <div className="flex items-center gap-2">
+              <NotificationBell />
+              <div className="flex items-center gap-2 bg-white border border-line pl-1.5 pr-2 py-1 rounded-full">
               <div className="w-7 h-7 rounded-full bg-agri-900 text-gold-300 font-bold text-xs flex items-center justify-center">
                 {user.fullName?.charAt(0)?.toUpperCase() || 'U'}
               </div>
@@ -106,6 +109,7 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
+              </div>
             </div>
           ) : (
             <div className="hidden sm:flex items-center gap-2">

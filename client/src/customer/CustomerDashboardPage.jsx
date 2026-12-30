@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MessageSquare, Package, User, Clock, ArrowUpRight, MapPin } from 'lucide-react';
 import { customerService } from '../shared/services/customerService';
+import { negotiationService } from '../shared/services/negotiationService';
 import CropCard from '../shared/components/CropCard';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
@@ -174,6 +175,40 @@ export default function CustomerDashboardPage({ showToast }) {
                   </p>
                   {e.farmerReply && (
                     <p className="text-xs font-semibold text-agri-800 pt-1">Reply: “{e.farmerReply}”</p>
+                  )}
+                  {e.status === 'COUNTERED' && (
+                    <div className="flex items-center gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await negotiationService.customerRespond(e.id, 'ACCEPT', 'Accepted farmer counteroffer');
+                            showToast('Counteroffer accepted! You can now confirm your order.', 'success');
+                            loadAll();
+                          } catch (err) {
+                            showToast(err.message || 'Failed to accept counteroffer.', 'error');
+                          }
+                        }}
+                        className="bg-agri-900 text-ivory text-xs font-semibold px-3 py-1 rounded-full"
+                      >
+                        Accept Counteroffer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await negotiationService.customerRespond(e.id, 'REJECT', 'Rejected farmer counteroffer');
+                            showToast('Counteroffer rejected.', 'info');
+                            loadAll();
+                          } catch (err) {
+                            showToast(err.message || 'Failed to reject counteroffer.', 'error');
+                          }
+                        }}
+                        className="bg-terracotta-50 text-terracotta-700 border border-terracotta-200 text-xs font-semibold px-3 py-1 rounded-full"
+                      >
+                        Reject
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}

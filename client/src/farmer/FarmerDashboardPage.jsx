@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { farmerService } from '../shared/services/farmerService';
+import { negotiationService } from '../shared/services/negotiationService';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
 
@@ -233,6 +234,30 @@ export default function FarmerDashboardPage({ showToast }) {
                           className="bg-terracotta-50 text-terracotta-700 border border-terracotta-200 text-xs font-semibold px-3.5 py-1.5 rounded-full inline-flex items-center gap-1"
                         >
                           <X className="w-3.5 h-3.5" /> Decline
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const raw = window.prompt(
+                              `Enter counteroffer price (₹/${e.unit}) for ${e.cropName}:`
+                            );
+                            if (!raw) return;
+                            const price = Number(raw);
+                            if (!price || price <= 0) {
+                              showToast('Please enter a valid positive price.', 'error');
+                              return;
+                            }
+                            try {
+                              await negotiationService.sendCounterOffer(e.id, price, `Counteroffer: ₹${price}/${e.unit}`);
+                              showToast(`Counteroffer of ₹${price}/${e.unit} sent!`, 'success');
+                              loadAll();
+                            } catch (err) {
+                              showToast(err.message || 'Could not send counteroffer.', 'error');
+                            }
+                          }}
+                          className="bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold px-3.5 py-1.5 rounded-full inline-flex items-center gap-1"
+                        >
+                          Counteroffer
                         </button>
                       </>
                     )}
