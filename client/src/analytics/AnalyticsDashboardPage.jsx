@@ -902,48 +902,89 @@ export default function AnalyticsDashboardPage() {
             </div>
 
             <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={(trends?.points || []).slice(-24)}>
-                  <defs>
-                    <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#1E4D38" stopOpacity={0.30} />
-                      <stop offset="100%" stopColor="#1E4D38" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
-                  <XAxis
-                    dataKey={trends?.singleDateMode ? 'timeLabel' : 'date'}
-                    tickFormatter={(v) => (trends?.singleDateMode ? v : shortDateLabel(v))}
-                    tick={{ fontSize: 11, fill: '#566352', fontWeight: 600 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} unit="₹" />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(_, payload) => payload?.[0]?.payload?.dateTimeLabel || payload?.[0]?.payload?.date || ''}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="avgPricePerKg"
-                    name="Modal ₹/kg"
-                    stroke="#1E4D38"
-                    strokeWidth={2.5}
-                    fill="url(#trendGrad)"
-                    dot={{ r: 3.5, fill: '#1E4D38', strokeWidth: 1.5, stroke: '#fff' }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="emaPricePerKg"
-                    name="EMA Trend ₹/kg"
-                    stroke="#C45D3E"
-                    strokeWidth={2.5}
-                    strokeDasharray="5 4"
-                    fill="none"
-                    dot={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+              {(trends?.points || []).length >= 2 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={(trends?.points || []).slice(-30)}>
+                    <defs>
+                      <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#1E4D38" stopOpacity={0.32} />
+                        <stop offset="100%" stopColor="#1E4D38" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
+                    <XAxis
+                      dataKey={trends?.singleDateMode ? 'timeLabel' : 'date'}
+                      tickFormatter={(v) => (trends?.singleDateMode ? v : shortDateLabel(v))}
+                      tick={{ fontSize: 11, fill: '#566352', fontWeight: 600 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} unit="₹" />
+                    <Tooltip
+                      contentStyle={TOOLTIP_STYLE}
+                      labelFormatter={(_, payload) => payload?.[0]?.payload?.dateTimeLabel || payload?.[0]?.payload?.date || ''}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="avgPricePerKg"
+                      name="Modal ₹/kg"
+                      stroke="#1E4D38"
+                      strokeWidth={2.5}
+                      fill="url(#trendGrad)"
+                      dot={{ r: 4, fill: '#1E4D38', strokeWidth: 2, stroke: '#fff' }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="emaPricePerKg"
+                      name="EMA Trend ₹/kg"
+                      stroke="#C45D3E"
+                      strokeWidth={2.5}
+                      strokeDasharray="5 4"
+                      fill="none"
+                      dot={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (prices?.cropSummaries || []).length > 0 ? (
+                <div className="h-full flex flex-col">
+                  <p className="text-[11px] font-semibold text-sage-500 mb-2">
+                    Single-day APMC snapshot ({trends?.points?.[0]?.dateTimeLabel || prices?.cropSummaries?.[0]?.latestDate || 'latest'}) — showing real Min / Modal / Max (₹/kg) across active crops.
+                  </p>
+                  <div className="flex-1 min-h-0">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={(prices?.cropSummaries || [])
+                          .filter((c) => !selectedCropTrend || c.cropName.toLowerCase().includes(selectedCropTrend.toLowerCase()))
+                          .slice(0, 10)
+                          .map((c) => ({
+                            crop: c.cropName.length > 14 ? `${c.cropName.slice(0, 13)}…` : c.cropName,
+                            fullCrop: c.cropName,
+                            minKg: Math.round((Number(c.minPrice || 0) / 100) * 100) / 100,
+                            modalKg: Number(c.medianPricePerKg || 0),
+                            maxKg: Math.round((Number(c.maxPrice || 0) / 100) * 100) / 100,
+                          }))}
+                        barGap={4}
+                        barCategoryGap="24%"
+                      >
+                        <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
+                        <XAxis dataKey="crop" tick={{ fontSize: 10, fill: '#566352', fontWeight: 600 }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} unit="₹" />
+                        <Tooltip
+                          contentStyle={TOOLTIP_STYLE}
+                          labelFormatter={(_, payload) => payload?.[0]?.payload?.fullCrop || ''}
+                        />
+                        <Bar dataKey="minKg" name="Min ₹/kg" fill="#9BB9A1" radius={[6, 6, 0, 0]} maxBarSize={22} />
+                        <Bar dataKey="modalKg" name="Modal ₹/kg" fill="#1E4D38" radius={[6, 6, 0, 0]} maxBarSize={22} />
+                        <Bar dataKey="maxKg" name="Max ₹/kg" fill="#C45D3E" radius={[6, 6, 0, 0]} maxBarSize={22} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              ) : (
+                <div className="h-full flex items-center justify-center text-xs text-sage-500">
+                  No matching market price observations available for the selected filters.
+                </div>
+              )}
             </div>
           </div>
 
