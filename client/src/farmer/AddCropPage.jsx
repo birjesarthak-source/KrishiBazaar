@@ -16,9 +16,20 @@ async function compressCropImage(file) {
     return file;
   }
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
     const img = new Image();
     const url = URL.createObjectURL(file);
+    const timer = setTimeout(() => {
+      URL.revokeObjectURL(url);
+      finish(file);
+    }, 3000);
     img.onload = () => {
+      clearTimeout(timer);
       try {
         const maxDim = 1280;
         let { width, height } = img;
@@ -36,10 +47,10 @@ async function compressCropImage(file) {
           (blob) => {
             URL.revokeObjectURL(url);
             if (!blob || blob.size >= file.size) {
-              resolve(file);
+              finish(file);
             } else {
               const baseName = (file.name || 'crop').replace(/\.[^.]+$/, '');
-              resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+              finish(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
             }
           },
           'image/jpeg',
@@ -47,12 +58,13 @@ async function compressCropImage(file) {
         );
       } catch {
         URL.revokeObjectURL(url);
-        resolve(file);
+        finish(file);
       }
     };
     img.onerror = () => {
+      clearTimeout(timer);
       URL.revokeObjectURL(url);
-      resolve(file);
+      finish(file);
     };
     img.src = url;
   });
@@ -89,6 +101,7 @@ export default function AddCropPage({ showToast }) {
   const [imageFiles, setImageFiles] = useState([]);
   const [videoFile, setVideoFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [priceSummaries, setPriceSummaries] = useState([]);
   const [showBelowMinModal, setShowBelowMinModal] = useState(false);
 
@@ -187,11 +200,12 @@ export default function AddCropPage({ showToast }) {
     Boolean(priceBounds && form.pricePerUnit !== '' && !Number.isNaN(numericPrice) && priceBounds.max > 0 && numericPrice > priceBounds.max);
 
   const performSubmit = async () => {
+    setSubmitError('');
     setSubmitting(true);
     try {
       if (isEdit) {
         await farmerService.updateCrop(id, {
-          cropName: form.cropName,
+          cropName: form.cropName.trim(),
           categoryName: form.categoryName,
           variety: form.variety,
           quantityAvailable: Number(form.quantityAvailable),
@@ -214,13 +228,15 @@ export default function AddCropPage({ showToast }) {
         const totalBytes =
           preparedImages.reduce((sum, f) => sum + (f?.size || 0), 0) + (videoFile?.size || 0);
         if (totalBytes > MAX_UPLOAD_TOTAL_BYTES) {
-          showToast('Total photo/video size must be under 4 MB. Please select smaller files or paste a media URL.', 'error');
+          const msg = 'Total photo/video size must be under 4 MB. Please select smaller files or paste a media URL.';
+          setSubmitError(msg);
+          showToast(msg, 'error');
           setSubmitting(false);
           return;
         }
 
         const fd = new FormData();
-        fd.append('cropName', form.cropName);
+        fd.append('cropName', form.cropName.trim());
         fd.append('categoryName', form.categoryName);
         if (form.variety) fd.append('variety', form.variety);
         fd.append('quantityAvailable', form.quantityAvailable);
@@ -244,7 +260,9 @@ export default function AddCropPage({ showToast }) {
       }
       navigate('/farmer/manage-crops');
     } catch (err) {
-      showToast(err.message || 'Could not save crop listing.', 'error');
+      const msg = err.message || 'Could not save crop listing.';
+      setSubmitError(msg);
+      showToast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -252,6 +270,34 @@ export default function AddCropPage({ showToast }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitError('');
+
+    if (!form.cropName || !form.cropName.trim()) {
+      const msg = 'Please enter the crop name.';
+      setSubmitError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    const qty = Number(form.quantityAvailable);
+    if (!form.quantityAvailable || Number.isNaN(qty) || qty <= 0) {
+      const msg = 'Please enter a valid quantity greater than 0.';
+      setSubmitError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    const price = Number(form.pricePerUnit);
+    if (!form.pricePerUnit || Number.isNaN(price) || price <= 0) {
+      const msg = 'Please enter a valid selling price greater than 0.';
+      setSubmitError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    if (!form.harvestDate) {
+      const msg = 'Please select the harvest date.';
+      setSubmitError(msg);
+      showToast(msg, 'error');
+      return;
+    }
     if (isBelowMin) {
       setShowBelowMinModal(true);
       return;
@@ -283,7 +329,7 @@ export default function AddCropPage({ showToast }) {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-7 space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="p-7 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.cropNameReq')}</label>
@@ -567,6 +613,13 @@ export default function AddCropPage({ showToast }) {
               />
             </div>
           </div>
+
+          {submitError && (
+            <div role="alert" className="flex items-start gap-2.5 rounded-2xl bg-red-50 border border-red-300 px-4 py-3 text-xs font-semibold text-red-800">
+              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <span>{submitError}</span>
+            </div>
+          )}
 
           <button
             type="submit"
