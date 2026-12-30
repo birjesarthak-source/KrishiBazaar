@@ -233,6 +233,14 @@ public class AnalyticsService {
                     BigDecimal avg = trimmed.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                             .divide(BigDecimal.valueOf(Math.max(1, trimmed.size())), 2, RoundingMode.HALF_UP);
                     BigDecimal medianPerKg = median.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                    BigDecimal retailMarkupPct = estimateRetailMarkupPct(entry.getKey());
+                    BigDecimal retailPricePerKg = medianPerKg
+                            .multiply(BigDecimal.ONE.add(retailMarkupPct.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP)))
+                            .setScale(2, RoundingMode.HALF_UP);
+                    BigDecimal retailPriceQtl = retailPricePerKg.multiply(BigDecimal.valueOf(100)).setScale(2, RoundingMode.HALF_UP);
+                    BigDecimal farmerOptimalPerKg = medianPerKg.add(retailPricePerKg)
+                            .divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
+                    BigDecimal farmerProfitPct = retailMarkupPct.divide(BigDecimal.valueOf(2), 1, RoundingMode.HALF_UP);
                     BigDecimal stateMedian = stateMedianByCrop.getOrDefault(entry.getKey(), median);
                     BigDecimal stateMedianPerKg = stateMedian.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
@@ -244,6 +252,14 @@ public class AnalyticsService {
                     item.put("avgPrice", avg);
                     item.put("medianPrice", median);
                     item.put("medianPricePerKg", medianPerKg);
+                    item.put("retailPricePerKg", retailPricePerKg);
+                    item.put("retailPriceQtl", retailPriceQtl);
+                    item.put("retailMarkupPct", retailMarkupPct);
+                    item.put("recommendedFarmerMinPerKg", medianPerKg);
+                    item.put("recommendedFarmerMaxPerKg", retailPricePerKg);
+                    item.put("recommendedFarmerOptimalPerKg", farmerOptimalPerKg);
+                    item.put("estimatedFarmerProfitGainPct", farmerProfitPct);
+                    item.put("retailMethod", "Estimated Retail (Mandi + " + retailMarkupPct.stripTrailingZeros().toPlainString() + "% supply-chain markup)");
                     item.put("stateMedianPricePerKg", stateMedianPerKg);
                     item.put("priceScope", hasDistrictMatches ? "DISTRICT" : "STATE_FALLBACK");
                     item.put("priceMethod", "IQR-Trimmed Median");
@@ -337,6 +353,22 @@ public class AnalyticsService {
         res.put("distinctDates", records.stream().map(MarketPrice::getPriceDate).distinct().count());
         res.put("points", points);
         return res;
+    }
+
+    private BigDecimal estimateRetailMarkupPct(String cropName) {
+        if (cropName == null) return BigDecimal.valueOf(28);
+        String c = cropName.toLowerCase(Locale.ROOT);
+        if (c.contains("tomato") || c.contains("onion") || c.contains("potato") || c.contains("chilli")
+                || c.contains("beans") || c.contains("carrot") || c.contains("brinjal") || c.contains("cabbage")
+                || c.contains("cauliflower") || c.contains("spinach") || c.contains("capsicum") || c.contains("cucumber")
+                || c.contains("okra") || c.contains("bhindi") || c.contains("gourd") || c.contains("drumstick")) {
+            return BigDecimal.valueOf(35);
+        }
+        if (c.contains("mango") || c.contains("banana") || c.contains("grape") || c.contains("apple")
+                || c.contains("pomegranate") || c.contains("papaya") || c.contains("coconut") || c.contains("orange")) {
+            return BigDecimal.valueOf(32);
+        }
+        return BigDecimal.valueOf(22);
     }
 
     private boolean matchesDistrictMarket(String marketName, String district) {

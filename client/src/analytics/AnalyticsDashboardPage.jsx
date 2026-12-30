@@ -778,17 +778,41 @@ export default function AnalyticsDashboardPage() {
                     </span>
                   </div>
 
-                  <div>
-                    <div className="flex items-baseline gap-1">
-                      <span className="font-display text-3xl font-bold text-agri-800 tracking-tight">
-                        ₹{c.medianPricePerKg}
-                      </span>
-                      <span className="text-xs font-bold text-sage-400">/ kg</span>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-sage-400">Mandi Price</p>
+                      <div className="flex items-baseline gap-0.5">
+                        <span className="font-display text-2xl font-bold text-agri-800 tracking-tight">
+                          ₹{c.medianPricePerKg}
+                        </span>
+                        <span className="text-[11px] font-bold text-sage-400">/kg</span>
+                      </div>
                     </div>
-                    <p className="text-[11px] font-medium text-sage-400 mt-0.5">
-                      ₹{c.medianPrice} / qtl • {c.priceMethod || 'IQR-Trimmed Median'} ({c.marketCount} APMC{c.marketCount === 1 ? '' : 's'})
-                    </p>
+                    <div className="text-right">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-terracotta-500">Est. Retail</p>
+                      <div className="flex items-baseline justify-end gap-0.5">
+                        <span className="font-display text-2xl font-bold text-terracotta-600 tracking-tight">
+                          ₹{c.retailPricePerKg ?? c.medianPricePerKg}
+                        </span>
+                        <span className="text-[11px] font-bold text-sage-400">/kg</span>
+                      </div>
+                    </div>
                   </div>
+                  <p className="text-[11px] font-medium text-sage-400 -mt-1.5">
+                    ₹{c.medianPrice} / qtl • {c.priceMethod || 'IQR-Trimmed Median'} ({c.marketCount} APMC{c.marketCount === 1 ? '' : 's'})
+                  </p>
+
+                  {c.recommendedFarmerOptimalPerKg != null && (
+                    <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-3 py-2 space-y-0.5">
+                      <div className="flex items-center justify-between text-[11px] font-extrabold text-emerald-900">
+                        <span>Farmer Sell Band</span>
+                        <span>₹{c.recommendedFarmerMinPerKg}–₹{c.recommendedFarmerMaxPerKg}/kg</span>
+                      </div>
+                      <p className="text-[10px] font-semibold text-emerald-700">
+                        Sweet spot ₹{c.recommendedFarmerOptimalPerKg}/kg (+{c.estimatedFarmerProfitGainPct}% above mandi)
+                      </p>
+                    </div>
+                  )}
 
                   {farmKg != null && (
                     <div
