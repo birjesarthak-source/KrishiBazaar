@@ -111,6 +111,7 @@ export default function AddCropPage({ showToast }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [priceSummaries, setPriceSummaries] = useState([]);
+  const [statePriceSummaries, setStatePriceSummaries] = useState([]);
   const [showBelowMinModal, setShowBelowMinModal] = useState(false);
 
   useEffect(() => {
@@ -127,6 +128,10 @@ export default function AddCropPage({ showToast }) {
 
     analyticsService.getPrices(user?.district).then((res) => {
       setPriceSummaries(res.data?.cropSummaries || []);
+    }).catch(() => {});
+
+    analyticsService.getPrices('').then((res) => {
+      setStatePriceSummaries(res.data?.cropSummaries || []);
     }).catch(() => {});
 
     if (isEdit) {
@@ -174,7 +179,7 @@ export default function AddCropPage({ showToast }) {
 
   const priceBounds = useMemo(() => {
     const rawCrop = (form.cropName || '').trim().toLowerCase();
-    if (!rawCrop || !priceSummaries.length) return null;
+    if (!rawCrop || (!priceSummaries.length && !statePriceSummaries.length)) return null;
 
     // Normalize repeated letters (e.g. "riice" -> "rice", "raddish" -> "radish")
     const collapse = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(.)\1+/g, '$1');
@@ -192,36 +197,38 @@ export default function AddCropPage({ showToast }) {
       return dp[a.length][b.length];
     };
 
-    const collapsedCrop = collapse(rawCrop);
-    const match =
-      priceSummaries.find((s) => (s.cropName || '').toLowerCase() === rawCrop) ||
-      priceSummaries.find((s) => {
-        const sc = (s.cropName || '').toLowerCase();
-        return sc.includes(rawCrop) || rawCrop.includes(sc);
-      }) ||
-      priceSummaries.find((s) => {
-        const sc = collapse(s.cropName || '');
-        return sc && (sc === collapsedCrop || (collapsedCrop.length >= 3 && (sc.includes(collapsedCrop) || collapsedCrop.includes(sc))));
-      }) ||
-      (rawCrop.length >= 4
-        ? priceSummaries.find((s) => {
-            const base = (s.cropName || '').toLowerCase().split('(')[0].trim();
-            return base.length >= 3 && levenshtein(rawCrop, base) <= 1;
-          })
-        : null);
+    const findIn = (list) => {
+      if (!list.length) return null;
+      const collapsedCrop = collapse(rawCrop);
+      return (
+        list.find((s) => (s.cropName || '').toLowerCase() === rawCrop) ||
+        list.find((s) => {
+          const sc = (s.cropName || '').toLowerCase();
+          return sc.includes(rawCrop) || rawCrop.includes(sc);
+        }) ||
+        list.find((s) => {
+          const sc = collapse(s.cropName || '');
+          return sc && (sc === collapsedCrop || (collapsedCrop.length >= 3 && (sc.includes(collapsedCrop) || collapsedCrop.includes(sc))));
+        }) ||
+        (rawCrop.length >= 4
+          ? list.find((s) => {
+              const base = (s.cropName || '').toLowerCase().split('(')[0].trim();
+              return base.length >= 3 && levenshtein(rawCrop, base) <= 1;
+            })
+          : null)
+      );
+    };
+
+    const districtMatch = findIn(priceSummaries);
+    const match = districtMatch || findIn(statePriceSummaries);
     if (!match) return null;
+    const isDistrictHit = Boolean(districtMatch);
 
     const unit = (form.unit || 'kg').toLowerCase();
     const factor = unit === 'kg' ? 0.01 : unit === 'tonne' ? 10 : 1;
     const min = Math.round(Number(match.minPrice || 0) * factor * 100) / 100;
     const modal = Math.round(Number(match.medianPrice || match.avgPrice || 0) * factor * 100) / 100;
     const max = Math.round(Number(match.maxPrice || 0) * factor * 100) / 100;
-    const retail = match.retailPricePerKg != null
-      ? Math.round(Number(match.retailPricePerKg) * (factor / 0.01) * 100) / 100
-      : null;
-    const sweetSpot = match.recommendedFarmerOptimalPerKg != null
-      ? Math.round(Number(match.recommendedFarmerOptimalPerKg) * (factor / 0.01) * 100) / 100
-      : null;
     if (min <= 0 && max <= 0 && modal <= 0) return null;
 
     return {
@@ -231,11 +238,11 @@ export default function AddCropPage({ showToast }) {
       max,
       market: match.latestMarket || 'Karnataka APMC',
       district: match.district || user?.district || 'Karnataka',
-      priceScope: match.priceScope || 'STATE_FALLBACK',
+      priceScope: isDistrictHit ? (match.priceScope || 'DISTRICT') : 'STATE_FALLBACK',
       latestDate: match.latestDate || '',
       unit,
     };
-  }, [form.cropName, form.unit, priceSummaries, user?.district]);
+  }, [form.cropName, form.unit, priceSummaries, statePriceSummaries, user?.district]);
 
   const numericPrice = Number(form.pricePerUnit);
   const isBelowMin =
