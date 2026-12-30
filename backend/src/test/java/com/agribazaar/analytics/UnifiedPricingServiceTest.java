@@ -19,7 +19,7 @@ class UnifiedPricingServiceTest {
         PriceSyncLogRepository logRepo = Mockito.mock(PriceSyncLogRepository.class);
         when(retailRepo.findByCommodityIgnoreCaseOrderByReportDateDesc("Tomato")).thenReturn(List.of());
 
-        UnifiedPricingService service = new UnifiedPricingService(retailRepo, null, logRepo);
+        UnifiedPricingService service = new UnifiedPricingService(retailRepo, null, logRepo, null);
         Map<String, Object> rec = service.buildFarmerRecommendation(
                 "Tomato", "Karnataka", "Kolar", BigDecimal.valueOf(20), BigDecimal.valueOf(23));
 
@@ -51,7 +51,7 @@ class UnifiedPricingServiceTest {
         record.setGeographicScope("CENTRE");
         when(retailRepo.findByCommodityIgnoreCaseOrderByReportDateDesc("Onion")).thenReturn(List.of(record));
 
-        UnifiedPricingService service = new UnifiedPricingService(retailRepo, null, logRepo);
+        UnifiedPricingService service = new UnifiedPricingService(retailRepo, null, logRepo, null);
         Map<String, Object> rec = service.buildFarmerRecommendation(
                 "Onion", "Karnataka", "Bengaluru", new BigDecimal("30.00"), null);
 

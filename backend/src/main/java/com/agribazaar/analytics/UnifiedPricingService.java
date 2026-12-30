@@ -22,15 +22,18 @@ public class UnifiedPricingService {
     private final RetailPriceRecordRepository retailRepository;
     private final AnalyticsService analyticsService;
     private final PriceSyncLogRepository syncLogRepository;
+    private final MarketPriceRepository marketPriceRepository;
 
     public UnifiedPricingService(
             RetailPriceRecordRepository retailRepository,
             AnalyticsService analyticsService,
-            PriceSyncLogRepository syncLogRepository
+            PriceSyncLogRepository syncLogRepository,
+            MarketPriceRepository marketPriceRepository
     ) {
         this.retailRepository = retailRepository;
         this.analyticsService = analyticsService;
         this.syncLogRepository = syncLogRepository;
+        this.marketPriceRepository = marketPriceRepository;
     }
 
     public Map<String, Object> resolveRetailBenchmark(String commodity, String state, String district, BigDecimal mandiPerKg) {
@@ -143,10 +146,25 @@ public class UnifiedPricingService {
     }
 
     public Map<String, Object> getSyncStatusSummary() {
+        List<MarketPrice> liveRows = marketPriceRepository != null
+                ? marketPriceRepository.findAllByOrderByPriceDateAsc().stream().filter(m -> !m.isDemoData()).toList()
+                : List.of();
+        long statesCovered = liveRows.stream().map(MarketPrice::getState).filter(Objects::nonNull).distinct().count();
+        long marketsCovered = liveRows.stream().map(MarketPrice::getMarketName).filter(Objects::nonNull).distinct().count();
+        long historicalDatesCount = liveRows.stream().map(MarketPrice::getPriceDate).filter(Objects::nonNull).distinct().count();
+        LocalDate earliestDate = liveRows.stream().map(MarketPrice::getPriceDate).filter(Objects::nonNull).min(LocalDate::compareTo).orElse(null);
+        LocalDate latestDate = liveRows.stream().map(MarketPrice::getPriceDate).filter(Objects::nonNull).max(LocalDate::compareTo).orElse(null);
+
         Map<String, Object> status = new LinkedHashMap<>();
         status.put("checkedAt", Instant.now());
         status.put("timezone", "Asia/Kolkata");
         status.put("schedule", List.of("06:00 IST (Daily Fetch)", "19:00 IST (Retry Missing/Failed)"));
+        status.put("totalLiveRecords", liveRows.size());
+        status.put("statesCovered", statesCovered);
+        status.put("marketsCovered", marketsCovered);
+        status.put("historicalDatesCount", historicalDatesCount);
+        status.put("earliestReportDate", earliestDate);
+        status.put("latestReportDate", latestDate);
         status.put("agmarknetLastLog", syncLogRepository.findTopBySourceNameOrderByStartedAtDesc("AGMARKNET").orElse(null));
         status.put("docaLastLog", syncLogRepository.findTopBySourceNameOrderByStartedAtDesc(DocaRetailPriceService.SOURCE_NAME).orElse(null));
         status.put("retailRecordsCount", retailRepository.count());

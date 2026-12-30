@@ -53,6 +53,9 @@ public class MarketPrice {
     @Column(name = "variety", length = 120)
     private String variety;
 
+    @Column(name = "grade", length = 60)
+    private String grade;
+
     @Column(name = "district", length = 80)
     private String district;
 
@@ -106,6 +109,9 @@ public class MarketPrice {
 
     public String getVariety() { return variety; }
     public void setVariety(String variety) { this.variety = variety; }
+
+    public String getGrade() { return grade; }
+    public void setGrade(String grade) { this.grade = grade; }
 
     public String getDistrict() { return district; }
     public void setDistrict(String district) { this.district = district; }

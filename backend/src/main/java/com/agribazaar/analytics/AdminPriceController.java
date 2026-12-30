@@ -63,6 +63,22 @@ public class AdminPriceController {
         }
     }
 
+    @PostMapping("/sync-all-india")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> triggerAllIndiaSync(
+            @RequestParam(required = false) String commodity
+    ) {
+        return triggerSync(commodity, "ALL");
+    }
+
+    @PostMapping("/backfill-history")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> backfillHistory(
+            @RequestParam(required = false, defaultValue = "Karnataka") String state,
+            @RequestParam(required = false, defaultValue = "14") int days
+    ) {
+        Map<String, Object> result = dataGovMandiService.backfillHistoricalPrices(state, days);
+        return ResponseEntity.ok(ApiResponse.ok(String.valueOf(result.get("message")), result));
+    }
+
     @PostMapping(value = "/import-retail-csv", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<Map<String, Object>>> importRetailCsv(
             @RequestPart("file") MultipartFile file,

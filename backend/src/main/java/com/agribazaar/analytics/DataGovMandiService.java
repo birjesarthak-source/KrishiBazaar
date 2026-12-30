@@ -195,10 +195,10 @@ public class DataGovMandiService {
         String effectiveState = (state == null || state.isBlank()) ? defaultState : state.trim();
         String effectiveCommodity = normalizeCommodityQuery(commodity);
 
-        // Paginate across all active Karnataka APMCs (data.gov.in can have 1,500–3,000+ daily rows)
+        // Paginate across all active APMCs (up to 12,000 All-India rows or 5,000 single-state rows)
         List<JsonNode> allRecords = new ArrayList<>();
         int pageSize = 1000;
-        int maxPages = 5;
+        int maxPages = "ALL".equalsIgnoreCase(effectiveState) ? 12 : 5;
         for (int page = 0; page < maxPages; page++) {
             UriComponentsBuilder uri = UriComponentsBuilder
                     .fromHttpUrl("https://api.data.gov.in/resource/" + resourceId)
@@ -301,12 +301,18 @@ public class DataGovMandiService {
             }
 
             LocalDate arrivalDate = parseDate(rec.path("arrival_date").asText(""));
+            String recDistrict = rec.path("district").asText("").trim();
+            String recVariety = rec.path("variety").asText("").trim();
+            String recGrade = rec.path("grade").asText("").trim();
             String key = buildKey(cropName, marketName, arrivalDate);
             MarketPrice mp = existingByKey.computeIfAbsent(key, k -> new MarketPrice());
 
             mp.setCropName(cropName);
             mp.setMarketName(marketName);
             mp.setState(recState.isEmpty() ? effectiveState : recState);
+            if (!recDistrict.isEmpty()) mp.setDistrict(recDistrict);
+            if (!recVariety.isEmpty()) mp.setVariety(recVariety);
+            if (!recGrade.isEmpty()) mp.setGrade(recGrade);
             mp.setMinPrice(safeMin);
             mp.setMaxPrice(safeMax);
             mp.setAvgPrice(modalPrice);
@@ -314,6 +320,7 @@ public class DataGovMandiService {
             mp.setPriceDate(arrivalDate);
             mp.setDataSource(OFFICIAL_SOURCE);
             mp.setDemoData(false);
+            mp.setRetrievedAt(Instant.now());
             mp.setLastUpdated(Instant.now());
             toSave.add(mp);
             distinctMarkets.add(marketName);
@@ -323,17 +330,134 @@ public class DataGovMandiService {
             marketPriceRepository.saveAll(toSave);
         }
         int savedCount = toSave.size();
+        Set<String> distinctStates = new LinkedHashSet<>();
+        toSave.forEach(m -> { if (m.getState() != null && !m.getState().isBlank()) distinctStates.add(m.getState()); });
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("syncedCount", savedCount);
         result.put("distinctMarkets", distinctMarkets.size());
+        result.put("distinctStates", distinctStates.size());
+        result.put("states", distinctStates);
         result.put("skippedOutliers", skippedOutliers);
         result.put("state", effectiveState);
         result.put("source", OFFICIAL_SOURCE);
         result.put("message", "Synced " + savedCount + " live mandi price records across " + distinctMarkets.size()
-                + " APMCs from data.gov.in AGMARKNET"
+                + " APMCs (" + distinctStates.size() + " states) from data.gov.in AGMARKNET"
                 + (skippedOutliers > 0 ? " (filtered " + skippedOutliers + " outlier rows)." : "."));
         return result;
+    }
+
+    /**
+     * Backfills historical daily mandi observations using official data.gov.in resource
+     * `35985678-0d79-46b4-9ed6-6f13308a1d24` (Variety-wise Daily Market Prices Data of Commodity).
+     * Never overwrites existing valid records.
+     */
+    @Transactional
+    public Map<String, Object> backfillHistoricalPrices(String state, int days) {
+        if (!isServerKeyConfigured()) {
+            throw new BadRequestException("DATAGOV_API_KEY is required for historical backfill.");
+        }
+        String effectiveState = (state == null || state.isBlank()) ? defaultState : state.trim();
+        int safeDays = Math.min(Math.max(days, 1), 30);
+        String historicalResourceId = "35985678-0d79-46b4-9ed6-6f13308a1d24";
+        String histSource = "AGMARKNET Variety-wise Historical API (data.gov.in)";
+
+        Map<String, MarketPrice> existingByKey = new HashMap<>();
+        for (MarketPrice existing : marketPriceRepository.findAllByOrderByPriceDateAsc()) {
+            existingByKey.put(buildKey(existing.getCropName(), existing.getMarketName(), existing.getPriceDate()), existing);
+        }
+
+        List<MarketPrice> inserted = new ArrayList<>();
+        Set<LocalDate> datesWithData = new TreeSet<>();
+        int skippedDuplicates = 0;
+        int skippedOutliers = 0;
+
+        for (int d = 1; d <= safeDays; d++) {
+            LocalDate targetDate = LocalDate.now().minusDays(d);
+            String formattedDate = ARRIVAL_FMT.format(targetDate);
+            try {
+                UriComponentsBuilder uri = UriComponentsBuilder
+                        .fromHttpUrl("https://api.data.gov.in/resource/" + historicalResourceId)
+                        .queryParam("api-key", configuredApiKey)
+                        .queryParam("format", "json")
+                        .queryParam("limit", 1000)
+                        .queryParam("filters[Arrival_Date]", formattedDate);
+                if (!"ALL".equalsIgnoreCase(effectiveState)) {
+                    uri.queryParam("filters[State]", effectiveState);
+                }
+
+                JsonNode root = restClient.get()
+                        .uri(uri.build().encode().toUri())
+                        .retrieve()
+                        .body(JsonNode.class);
+                JsonNode recs = root != null ? root.get("records") : null;
+                if (recs == null || !recs.isArray() || recs.isEmpty()) continue;
+
+                datesWithData.add(targetDate);
+                for (JsonNode rec : recs) {
+                    String cropName = rec.path("Commodity").asText("").trim();
+                    String marketName = rec.path("Market").asText("").trim();
+                    String recState = rec.path("State").asText("").trim();
+                    if (cropName.isEmpty() || marketName.isEmpty()) continue;
+
+                    String key = buildKey(cropName, marketName, targetDate);
+                    if (existingByKey.containsKey(key)) {
+                        skippedDuplicates++;
+                        continue;
+                    }
+
+                    BigDecimal modalPrice = parseDecimal(rec.path("Modal_Price").asText("0"));
+                    if (modalPrice.compareTo(MIN_VALID_QUINTAL_PRICE) < 0 || modalPrice.compareTo(MAX_VALID_QUINTAL_PRICE) > 0) {
+                        skippedOutliers++;
+                        continue;
+                    }
+                    BigDecimal minPrice = sanitizeBound(parseDecimal(rec.path("Min_Price").asText("0")), modalPrice, true);
+                    BigDecimal maxPrice = sanitizeBound(parseDecimal(rec.path("Max_Price").asText("0")), modalPrice, false);
+                    if (minPrice.compareTo(maxPrice) > 0) {
+                        minPrice = modalPrice;
+                        maxPrice = modalPrice;
+                    }
+
+                    MarketPrice mp = new MarketPrice();
+                    mp.setCropName(cropName);
+                    mp.setMarketName(marketName);
+                    mp.setState(recState.isEmpty() ? effectiveState : recState);
+                    mp.setDistrict(rec.path("District").asText("").trim());
+                    mp.setVariety(rec.path("Variety").asText("").trim());
+                    mp.setGrade(rec.path("Grade").asText("").trim());
+                    mp.setMinPrice(minPrice);
+                    mp.setMaxPrice(maxPrice);
+                    mp.setAvgPrice(modalPrice);
+                    mp.setUnit("quintal");
+                    mp.setPriceDate(targetDate);
+                    mp.setDataSource(histSource);
+                    mp.setDemoData(false);
+                    mp.setRetrievedAt(Instant.now());
+                    mp.setLastUpdated(Instant.now());
+
+                    existingByKey.put(key, mp);
+                    inserted.add(mp);
+                }
+            } catch (Exception ex) {
+                log.warn("Historical backfill skipped date {}: {}", formattedDate, ex.getMessage());
+            }
+        }
+
+        if (!inserted.isEmpty()) {
+            marketPriceRepository.saveAll(inserted);
+        }
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("state", effectiveState);
+        summary.put("daysChecked", safeDays);
+        summary.put("datesWithData", datesWithData);
+        summary.put("insertedCount", inserted.size());
+        summary.put("skippedDuplicates", skippedDuplicates);
+        summary.put("skippedOutliers", skippedOutliers);
+        summary.put("source", histSource);
+        summary.put("message", "Historical backfill inserted " + inserted.size() + " new records across "
+                + datesWithData.size() + " dates for " + effectiveState + ".");
+        return summary;
     }
 
     private String buildKey(String crop, String market, LocalDate date) {
