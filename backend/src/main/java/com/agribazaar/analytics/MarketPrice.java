@@ -50,6 +50,24 @@ public class MarketPrice {
     @Column(name = "last_updated", nullable = false)
     private Instant lastUpdated = Instant.now();
 
+    @Column(name = "variety", length = 120)
+    private String variety;
+
+    @Column(name = "district", length = 80)
+    private String district;
+
+    @Column(name = "arrival_quantity", precision = 12, scale = 2)
+    private BigDecimal arrivalQuantity;
+
+    @Column(name = "source_record_id", length = 160)
+    private String sourceRecordId;
+
+    @Column(name = "retrieved_at")
+    private Instant retrievedAt;
+
+    @Column(name = "source_id")
+    private Long sourceId;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -85,4 +103,22 @@ public class MarketPrice {
 
     public Instant getLastUpdated() { return lastUpdated; }
     public void setLastUpdated(Instant lastUpdated) { this.lastUpdated = lastUpdated; }
+
+    public String getVariety() { return variety; }
+    public void setVariety(String variety) { this.variety = variety; }
+
+    public String getDistrict() { return district; }
+    public void setDistrict(String district) { this.district = district; }
+
+    public BigDecimal getArrivalQuantity() { return arrivalQuantity; }
+    public void setArrivalQuantity(BigDecimal arrivalQuantity) { this.arrivalQuantity = arrivalQuantity; }
+
+    public String getSourceRecordId() { return sourceRecordId; }
+    public void setSourceRecordId(String sourceRecordId) { this.sourceRecordId = sourceRecordId; }
+
+    public Instant getRetrievedAt() { return retrievedAt; }
+    public void setRetrievedAt(Instant retrievedAt) { this.retrievedAt = retrievedAt; }
+
+    public Long getSourceId() { return sourceId; }
+    public void setSourceId(Long sourceId) { this.sourceId = sourceId; }
 }
