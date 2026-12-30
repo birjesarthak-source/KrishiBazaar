@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Sprout, MapPin, Upload, ArrowLeft, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { Sprout, MapPin, Upload, ArrowLeft, AlertTriangle, ShieldAlert, Trash2, Lock } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { farmerService } from '../shared/services/farmerService';
 import { cropService } from '../shared/services/cropService';
 import { analyticsService } from '../shared/services/analyticsService';
+import { rtcService } from '../shared/services/rtcService';
+import { resolveMediaUrl } from '../shared/services/api';
 import { useGeolocation } from '../shared/hooks/useGeolocation';
 import { useAuth } from '../shared/hooks/useAuth';
 import { localizeCropName, localizeUnit } from '../i18n/localizeData';
@@ -99,14 +102,25 @@ export default function AddCropPage({ showToast }) {
     imageUrlText: '',
     videoUrl: '',
   });
+  const [existingImages, setExistingImages] = useState([]);
+  const [existingVideoUrl, setExistingVideoUrl] = useState('');
   const [imageFiles, setImageFiles] = useState([]);
   const [videoFile, setVideoFile] = useState(null);
+  const [rtcStatus, setRtcStatus] = useState('LOADING'); // 'LOADING' | 'VERIFIED' | 'PENDING' | 'REJECTED' | 'NOT_SUBMITTED'
+  const [rtcLatest, setRtcLatest] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [priceSummaries, setPriceSummaries] = useState([]);
   const [showBelowMinModal, setShowBelowMinModal] = useState(false);
 
   useEffect(() => {
+    rtcService.getMyStatus()
+      .then((res) => {
+        setRtcStatus(res.data?.rtcStatus || 'NOT_SUBMITTED');
+        setRtcLatest(res.data?.latestApplication || null);
+      })
+      .catch(() => setRtcStatus('NOT_SUBMITTED'));
+
     cropService.getCategories().then((res) => {
       if (res.data?.length) setCategories(res.data.map((c) => c.name));
     }).catch(() => {});
@@ -118,8 +132,10 @@ export default function AddCropPage({ showToast }) {
     if (isEdit) {
       cropService.getCropById(id).then((res) => {
         const c = res.data;
-        const firstImg = c.media?.find((m) => m.mediaType === 'IMAGE')?.mediaUrl || '';
-        const firstVid = c.media?.find((m) => m.mediaType === 'VIDEO')?.mediaUrl || '';
+        const imgs = (c.media || []).filter((m) => m.mediaType === 'IMAGE').map((m) => m.mediaUrl).filter(Boolean);
+        const firstVid = (c.media || []).find((m) => m.mediaType === 'VIDEO')?.mediaUrl || '';
+        setExistingImages(imgs);
+        setExistingVideoUrl(firstVid);
         setForm({
           cropName: c.cropName || '',
           categoryName: c.categoryName || 'Vegetables',
@@ -135,8 +151,8 @@ export default function AddCropPage({ showToast }) {
           contactPhone: c.contactPhone || '',
           latitude: c.latitude != null ? String(c.latitude) : '',
           longitude: c.longitude != null ? String(c.longitude) : '',
-          imageUrlText: firstImg,
-          videoUrl: firstVid,
+          imageUrlText: '',
+          videoUrl: '',
         });
       }).catch(() => showToast('Could not load crop for editing.', 'error'));
     }
@@ -212,14 +228,11 @@ export default function AddCropPage({ showToast }) {
             uploadedImageUrls.push(await uploadCropMediaToStorage(file, 'crops'));
           }
         }
-        let uploadedVideoUrl = form.videoUrl || null;
+        let finalVideoUrl = existingVideoUrl || '';
         if (isSupabaseConfigured && videoFile) {
-          uploadedVideoUrl = await uploadCropMediaToStorage(videoFile, 'crops');
+          finalVideoUrl = await uploadCropMediaToStorage(videoFile, 'crops');
         }
-        const finalImageUrls = [
-          ...uploadedImageUrls,
-          ...(form.imageUrlText ? [form.imageUrlText] : []),
-        ];
+        const finalImageUrls = [...existingImages, ...uploadedImageUrls];
 
         await farmerService.updateCrop(id, {
           cropName: form.cropName.trim(),
@@ -237,7 +250,7 @@ export default function AddCropPage({ showToast }) {
           latitude: form.latitude ? Number(form.latitude) : null,
           longitude: form.longitude ? Number(form.longitude) : null,
           imageUrls: finalImageUrls,
-          videoUrl: uploadedVideoUrl,
+          videoUrl: finalVideoUrl,
         });
         showToast('Crop listing updated!', 'success');
       } else {
@@ -354,8 +367,33 @@ export default function AddCropPage({ showToast }) {
     await performSubmit();
   };
 
+  const rtcLocked = rtcStatus !== 'LOADING' && rtcStatus !== 'VERIFIED';
+
   return (
     <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+      {rtcLocked && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Lock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+            <div className="text-sm text-amber-950 space-y-0.5">
+              <p className="font-bold">Crop selling is locked until your RTC is verified.</p>
+              <p className="text-xs text-amber-900">
+                {rtcStatus === 'PENDING'
+                  ? 'Your RTC is awaiting admin verification.'
+                  : rtcStatus === 'REJECTED'
+                  ? `Your RTC was rejected: ${rtcLatest?.rejectionReason || rtcLatest?.adminComments || 'Please re-upload a corrected document.'}`
+                  : 'Upload your RTC document to unlock crop selling.'}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/farmer/rtc-verification"
+            className="bg-agri-900 hover:bg-agri-800 text-ivory text-xs font-bold px-4 py-2.5 rounded-xl shrink-0 self-start sm:self-center"
+          >
+            {rtcStatus === 'REJECTED' ? 'Re-upload RTC' : rtcStatus === 'PENDING' ? 'View RTC' : 'Upload RTC'}
+          </Link>
+        </div>
+      )}
       <button
         type="button"
         onClick={() => navigate(-1)}
@@ -582,50 +620,91 @@ export default function AddCropPage({ showToast }) {
             </div>
           </div>
 
-          {/* Media Section */}
+          {/* Media Section — Upload, Preview & Delete (no URL link boxes) */}
           <div className="bg-cream border border-line rounded-2xl p-4 space-y-3">
             <div className="text-xs font-bold text-agri-900">{t('addCropPage.mediaHeading')}</div>
-            {!isEdit && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
-                  <Upload className="w-4 h-4 text-agri-700" />
-                  <span>{imageFiles.length ? t('addCropPage.imagesSelected', { count: imageFiles.length }) : t('addCropPage.uploadPhotos')}</span>
-                  <input
-                    type="file"
-                    multiple
-                    accept=".jpg,.jpeg,.png,.webp"
-                    onChange={(e) => setImageFiles(Array.from(e.target.files || []))}
-                    className="hidden"
-                  />
-                </label>
-                <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
-                  <Upload className="w-4 h-4 text-agri-700" />
-                  <span>{videoFile ? videoFile.name : t('addCropPage.uploadVideo')}</span>
-                  <input
-                    type="file"
-                    accept=".mp4,.webm,.mov"
-                    onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
-                    className="hidden"
-                  />
-                </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
+                <Upload className="w-4 h-4 text-agri-700" />
+                <span>{t('addCropPage.uploadPhotos')}</span>
+                <input
+                  type="file"
+                  multiple
+                  accept=".jpg,.jpeg,.png,.webp"
+                  onChange={(e) => {
+                    const picked = Array.from(e.target.files || []);
+                    if (picked.length) {
+                      setImageFiles((prev) => [...prev, ...picked]);
+                    }
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+              <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
+                <Upload className="w-4 h-4 text-agri-700" />
+                <span>{videoFile ? videoFile.name : t('addCropPage.uploadVideo')}</span>
+                <input
+                  type="file"
+                  accept=".mp4,.webm,.mov"
+                  onChange={(e) => {
+                    const vid = e.target.files?.[0] || null;
+                    if (vid) {
+                      setVideoFile(vid);
+                      setExistingVideoUrl('');
+                    }
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {(existingImages.length > 0 || imageFiles.length > 0) && (
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 pt-1">
+                {existingImages.map((url, idx) => (
+                  <div key={`existing-${idx}`} className="relative rounded-xl overflow-hidden border border-line bg-white aspect-square group">
+                    <img src={resolveMediaUrl(url)} alt={`Crop photo ${idx + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setExistingImages((prev) => prev.filter((_, i) => i !== idx))}
+                      title="Delete photo"
+                      className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-sm"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+                {imageFiles.map((file, idx) => (
+                  <div key={`new-${idx}-${file.name}`} className="relative rounded-xl overflow-hidden border border-agri-300 bg-white aspect-square">
+                    <img src={URL.createObjectURL(file)} alt={file.name} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setImageFiles((prev) => prev.filter((_, i) => i !== idx))}
+                      title="Remove photo"
+                      className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-sm"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                placeholder={t('addCropPage.imageUrlPlaceholder')}
-                value={form.imageUrlText}
-                onChange={(e) => setForm({ ...form, imageUrlText: e.target.value })}
-                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
-              />
-              <input
-                type="text"
-                placeholder={t('addCropPage.videoUrlPlaceholder')}
-                value={form.videoUrl}
-                onChange={(e) => setForm({ ...form, videoUrl: e.target.value })}
-                className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
-              />
-            </div>
+
+            {(existingVideoUrl || videoFile) && (
+              <div className="flex items-center justify-between bg-white border border-line rounded-xl px-3 py-2 text-xs">
+                <span className="font-semibold text-charcoal truncate">
+                  Video: {videoFile ? videoFile.name : 'Uploaded video'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { setVideoFile(null); setExistingVideoUrl(''); }}
+                  className="text-rose-600 hover:text-rose-700 font-bold inline-flex items-center gap-1 shrink-0 ml-2"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Remove
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Farm GPS */}
@@ -670,10 +749,16 @@ export default function AddCropPage({ showToast }) {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || rtcLocked}
             className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-editorial text-sm transition-colors"
           >
-            {submitting ? t('addCropPage.saving') : isEdit ? t('addCropPage.updateBtn') : t('addCropPage.publishBtn')}
+            {rtcLocked
+              ? 'Verify RTC to Unlock Publishing'
+              : submitting
+              ? t('addCropPage.saving')
+              : isEdit
+              ? t('addCropPage.updateBtn')
+              : t('addCropPage.publishBtn')}
           </button>
         </form>
       </div>

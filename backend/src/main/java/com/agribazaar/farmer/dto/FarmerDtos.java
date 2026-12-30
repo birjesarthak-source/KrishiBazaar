@@ -91,7 +91,6 @@ public class FarmerDtos {
         @NotNull(message = "Price per unit is required")
         @DecimalMin(value = "0.1", message = "Price must be greater than zero")
         private BigDecimal pricePerUnit;
-        @NotNull(message = "Harvest date is required")
         private LocalDate harvestDate;
         private LocalDate expectedAvailabilityDate;
         private String cultivationType = "CONVENTIONAL";

@@ -238,3 +238,37 @@ export async function uploadCropMediaToStorage(file, folder = 'crops') {
   }
   return data.publicUrl;
 }
+
+/**
+ * Uploads a farmer's RTC/Pahani document directly to the Supabase Storage 'rtc-documents' bucket.
+ * Supports JPG, JPEG, PNG, and PDF up to 5 MB.
+ */
+export async function uploadRtcDocumentToStorage(file) {
+  const client = requireSupabase();
+  if (!file) throw new Error('Please select an RTC document file.');
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('RTC document exceeds the 5 MB size limit.');
+  }
+  const rawName = (file.name || 'rtc.jpg').split('/').pop().split('\\').pop();
+  const dot = rawName.lastIndexOf('.');
+  const ext = dot >= 0 ? rawName.substring(dot).toLowerCase().replace(/[^a-z0-9.]/g, '') : '';
+  if (!['.jpg', '.jpeg', '.png', '.pdf'].includes(ext)) {
+    throw new Error('Unsupported format. Please upload JPG, JPEG, PNG, or PDF.');
+  }
+  const randomPart = Math.random().toString(36).slice(2, 10);
+  const path = `submissions/${Date.now()}-${randomPart}${ext}`;
+
+  const { error } = await client.storage.from('rtc-documents').upload(path, file, {
+    contentType: file.type || (ext === '.pdf' ? 'application/pdf' : 'image/jpeg'),
+    cacheControl: '3600',
+    upsert: false,
+  });
+  if (error) {
+    throw new Error(`RTC upload failed: ${error.message}`);
+  }
+  const { data } = client.storage.from('rtc-documents').getPublicUrl(path);
+  if (!data?.publicUrl) {
+    throw new Error('Could not generate URL for uploaded RTC document.');
+  }
+  return data.publicUrl;
+}

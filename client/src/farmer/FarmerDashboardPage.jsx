@@ -13,10 +13,15 @@ import {
   ListChecks,
   MapPin,
   BarChart3,
+  ShieldCheck,
+  Lock,
+  Clock,
+  XCircle,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { farmerService } from '../shared/services/farmerService';
 import { negotiationService } from '../shared/services/negotiationService';
+import { rtcService } from '../shared/services/rtcService';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
 import { localizeCropName, localizeDistrict, localizeState, localizeUnit } from '../i18n/localizeData';
@@ -28,6 +33,7 @@ export default function FarmerDashboardPage({ showToast }) {
   const [profile, setProfile] = useState(null);
   const [enquiries, setEnquiries] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [rtcInfo, setRtcInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -35,16 +41,18 @@ export default function FarmerDashboardPage({ showToast }) {
     setLoading(true);
     setError('');
     try {
-      const [dashRes, profRes, enqRes, ordRes] = await Promise.all([
+      const [dashRes, profRes, enqRes, ordRes, rtcRes] = await Promise.all([
         farmerService.getDashboard(),
         farmerService.getProfile(),
         farmerService.getFarmerEnquiries(),
         farmerService.getFarmerOrders(),
+        rtcService.getMyStatus().catch(() => ({ data: null })),
       ]);
       setDashboard(dashRes.data);
       setProfile(profRes.data);
       setEnquiries(enqRes.data || []);
       setOrders(ordRes.data || []);
+      setRtcInfo(rtcRes.data || null);
     } catch (err) {
       setError(err.message || 'Unable to load farmer studio.');
     } finally {
@@ -133,12 +141,22 @@ export default function FarmerDashboardPage({ showToast }) {
         </div>
 
         <div className="relative flex flex-wrap gap-2.5">
-          <Link
-            to="/farmer/add-crop"
-            className="bg-terracotta-500 hover:bg-terracotta-600 text-ivory font-semibold px-5 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5 shadow-sm transition-colors"
-          >
-            <Plus className="w-4 h-4" /> {t('farmerDash.listHarvest')}
-          </Link>
+          {rtcInfo?.rtcStatus === 'VERIFIED' || profile?.verificationStatus === 'VERIFIED' ? (
+            <Link
+              to="/farmer/add-crop"
+              className="bg-terracotta-500 hover:bg-terracotta-600 text-ivory font-semibold px-5 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5 shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" /> {t('farmerDash.listHarvest')}
+            </Link>
+          ) : (
+            <Link
+              to="/farmer/rtc-verification"
+              className="bg-white/15 border border-white/25 text-ivory/90 font-semibold px-5 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5"
+              title="Complete RTC verification to unlock crop selling"
+            >
+              <Lock className="w-4 h-4 text-gold-300" /> {t('farmerDash.listHarvest')}
+            </Link>
+          )}
           <Link
             to="/farmer/manage-crops"
             className="bg-white/10 hover:bg-white/20 border border-white/20 text-ivory font-semibold px-4 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5 transition-colors"
@@ -159,6 +177,85 @@ export default function FarmerDashboardPage({ showToast }) {
           </Link>
         </div>
       </div>
+
+      {/* Mandatory RTC Verification Status Card */}
+      {(() => {
+        const rtcStatus = rtcInfo?.rtcStatus || (profile?.verificationStatus === 'VERIFIED' ? 'VERIFIED' : profile?.verificationStatus === 'REJECTED' ? 'REJECTED' : 'NOT_SUBMITTED');
+        const latestRtc = rtcInfo?.latestApplication;
+        const isVerified = rtcStatus === 'VERIFIED';
+        const isPending = rtcStatus === 'PENDING';
+        const isRejected = rtcStatus === 'REJECTED';
+        return (
+          <div className={`rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-card ${
+            isVerified
+              ? 'bg-emerald-50 border-emerald-200'
+              : isRejected
+              ? 'bg-rose-50 border-rose-200'
+              : 'bg-amber-50 border-amber-200'
+          }`}>
+            <div className="flex items-start gap-3">
+              {isVerified ? (
+                <ShieldCheck className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
+              ) : isRejected ? (
+                <XCircle className="w-6 h-6 text-rose-600 shrink-0 mt-0.5" />
+              ) : isPending ? (
+                <Clock className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
+              ) : (
+                <Lock className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-sm text-charcoal">RTC Verification</span>
+                  <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                    isVerified
+                      ? 'bg-emerald-200 text-emerald-900'
+                      : isRejected
+                      ? 'bg-rose-200 text-rose-900'
+                      : 'bg-amber-200 text-amber-900'
+                  }`}>
+                    {rtcStatus.replace('_', ' ')}
+                  </span>
+                </div>
+                {isVerified ? (
+                  <p className="text-xs sm:text-sm text-emerald-800 font-medium">
+                    Your RTC has been successfully verified. You can now sell your crops on KrishiBazaar.
+                  </p>
+                ) : isPending ? (
+                  <p className="text-xs sm:text-sm text-amber-900 font-medium">
+                    Your RTC is awaiting admin verification. Crop selling is locked until approved.
+                  </p>
+                ) : isRejected ? (
+                  <div className="text-xs sm:text-sm text-rose-800 space-y-0.5">
+                    <p className="font-medium">
+                      Rejected: {latestRtc?.rejectionReason || latestRtc?.adminComments || 'Please upload a clearer RTC document.'}
+                    </p>
+                    <p className="text-xs text-rose-700">Crop selling stays disabled until your corrected RTC is verified.</p>
+                  </div>
+                ) : (
+                  <p className="text-xs sm:text-sm text-amber-900 font-medium">
+                    Upload your RTC document to unlock crop selling.
+                  </p>
+                )}
+                {latestRtc?.submittedAt && (
+                  <p className="text-[11px] text-sage-600">
+                    Submitted: {new Date(latestRtc.submittedAt).toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+            </div>
+            {!isVerified && (
+              <Link
+                to="/farmer/rtc-verification"
+                className={`px-5 py-2.5 rounded-xl text-xs font-bold shrink-0 self-start sm:self-center text-white ${
+                  isRejected ? 'bg-rose-600 hover:bg-rose-700' : 'bg-agri-900 hover:bg-agri-800'
+                }`}
+              >
+                {isRejected ? 'Re-upload RTC' : isPending ? 'View RTC' : 'Upload RTC'}
+              </Link>
+            )}
+          </div>
+        );
+      })()}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

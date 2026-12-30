@@ -46,23 +46,38 @@ public class RtcService {
         this.objectMapper = objectMapper;
     }
 
-    public Map<String, Object> extractAndStageDocument(Long userId, MultipartFile file, String clientOcrText) {
-        farmerRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found."));
-        validateFile(file);
+    /**
+     * Admin-only OCR field parsing. Parses Kannada/English RTC text into 10 structured fields,
+     * marks missing fields explicitly without inventing values, and persists OCR metadata.
+     */
+    @Transactional
+    public Map<String, Object> adminExtractOcrFields(Long id, String clientOcrText) {
+        RtcVerification rtc = rtcRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("RTC application not found."));
 
-        var stored = fileStorageService.storeDocument(file);
         String rawText = clientOcrText != null ? clientOcrText.trim() : "";
         Map<String, String> extracted = ocrParser.extractFields(rawText);
 
+        Map<String, String> normalized = new LinkedHashMap<>();
+        Map<String, String> fieldConfidence = new LinkedHashMap<>();
+        for (String key : List.of(
+                "farmerName", "fatherName", "rtcNumber", "surveyNumber", "hissaNumber",
+                "village", "hobli", "taluk", "district", "landExtent"
+        )) {
+            String val = extracted.getOrDefault(key, "").trim();
+            normalized.put(key, val);
+            fieldConfidence.put(key, val.isEmpty() ? "missing" : "extracted");
+        }
+
+        rtc.setOcrRawText(rawText);
+        rtc.setOcrExtractedJson(toJson(normalized));
+        rtcRepository.save(rtc);
+
         Map<String, Object> res = new LinkedHashMap<>();
-        res.put("documentUrl", stored.publicUrl());
-        res.put("fileName", stored.originalName());
-        res.put("mimeType", stored.mimeType());
-        res.put("fileSizeBytes", stored.sizeBytes());
+        res.put("applicationId", rtc.getId());
         res.put("ocrRawText", rawText);
-        res.put("extractedFields", extracted);
-        res.put("unverifiedNotice", "OCR output is unverified and must be reviewed by the farmer and verified by an Admin.");
+        res.put("extractedFields", normalized);
+        res.put("fieldConfidence", fieldConfidence);
         return res;
     }
 
@@ -94,23 +109,13 @@ public class RtcService {
         rtc.setMimeType(str(payload.get("mimeType")));
         Object sz = payload.get("fileSizeBytes");
         if (sz instanceof Number n) rtc.setFileSizeBytes(n.longValue());
-        rtc.setOcrRawText(str(payload.get("ocrRawText")));
-        rtc.setOcrExtractedJson(toJson(payload.get("ocrExtractedFields")));
-        rtc.setFarmerConfirmedJson(toJson(payload.get("farmerConfirmedFields")));
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> confirmed = payload.get("farmerConfirmedFields") instanceof Map<?, ?> m
-                ? (Map<String, Object>) m : Map.of();
-        rtc.setFarmerName(defaultBlank(str(confirmed.get("farmerName")), farmer.getUser().getFullName()));
-        rtc.setFatherName(str(confirmed.get("fatherName")));
-        rtc.setRtcNumber(str(confirmed.get("rtcNumber")));
-        rtc.setSurveyNumber(str(confirmed.get("surveyNumber")));
-        rtc.setHissaNumber(str(confirmed.get("hissaNumber")));
-        rtc.setVillage(defaultBlank(str(confirmed.get("village")), farmer.getVillage()));
-        rtc.setHobli(str(confirmed.get("hobli")));
-        rtc.setTaluk(str(confirmed.get("taluk")));
-        rtc.setDistrict(defaultBlank(str(confirmed.get("district")), farmer.getDistrict()));
-        rtc.setLandExtent(str(confirmed.get("landExtent")));
+        // OCR is performed exclusively on the Admin Panel, never during farmer upload.
+        rtc.setOcrRawText("");
+        rtc.setOcrExtractedJson("{}");
+        rtc.setFarmerConfirmedJson("{}");
+        rtc.setFarmerName(farmer.getUser().getFullName());
+        rtc.setVillage(farmer.getVillage());
+        rtc.setDistrict(farmer.getDistrict());
         rtc.setStatus("PENDING");
         rtc.setVersionNo(nextVersion);
         rtc.setSubmittedAt(Instant.now());
@@ -118,36 +123,83 @@ public class RtcService {
         rtc = rtcRepository.save(rtc);
 
         farmer.setVerificationStatus("PENDING");
-        farmer.setVerificationNotes("RTC v" + nextVersion + " submitted for admin verification.");
+        farmer.setVerificationNotes("RTC document uploaded successfully. Awaiting admin verification.");
         farmerRepository.save(farmer);
 
-        recordHistory(rtc, userId, "FARMER", "Submitted RTC application v" + nextVersion);
+        recordHistory(rtc, userId, "FARMER", "Uploaded RTC document v" + nextVersion + " awaiting admin verification");
         return rtc;
     }
 
     public Map<String, Object> getMyRtcStatus(Long userId) {
         Farmer farmer = farmerRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found."));
-        Optional<RtcVerification> latest = rtcRepository.findTopByFarmerIdOrderByVersionNoDesc(farmer.getId());
+        Optional<RtcVerification> latestOpt = rtcRepository.findTopByFarmerIdOrderByVersionNoDesc(farmer.getId());
         List<RtcVerificationHistory> history = historyRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId());
+
+        String rawFarmerStatus = farmer.getVerificationStatus() == null ? "" : farmer.getVerificationStatus().trim().toUpperCase();
+        String rtcStatus;
+        if (latestOpt.isPresent()) {
+            String appStatus = latestOpt.get().getStatus() == null ? "" : latestOpt.get().getStatus().trim().toUpperCase();
+            if ("VERIFIED".equals(rawFarmerStatus) && ("VERIFIED".equals(appStatus) || "APPROVED".equals(appStatus))) {
+                rtcStatus = "VERIFIED";
+            } else if ("REJECTED".equals(appStatus) || "REJECTED".equals(rawFarmerStatus)) {
+                rtcStatus = "REJECTED";
+            } else if ("PENDING".equals(appStatus) || "UNDER_REVIEW".equals(appStatus)) {
+                rtcStatus = "PENDING";
+            } else {
+                rtcStatus = "NOT_SUBMITTED";
+            }
+        } else if ("VERIFIED".equals(rawFarmerStatus)) {
+            rtcStatus = "VERIFIED";
+        } else if ("REJECTED".equals(rawFarmerStatus)) {
+            rtcStatus = "REJECTED";
+        } else {
+            rtcStatus = "NOT_SUBMITTED";
+        }
+
+        // Redact OCR results from farmer-facing response
+        Map<String, Object> safeLatest = null;
+        if (latestOpt.isPresent()) {
+            RtcVerification l = latestOpt.get();
+            safeLatest = new LinkedHashMap<>();
+            safeLatest.put("id", l.getId());
+            safeLatest.put("farmerId", l.getFarmerId());
+            safeLatest.put("documentUrl", l.getDocumentUrl());
+            safeLatest.put("fileName", l.getFileName());
+            safeLatest.put("mimeType", l.getMimeType());
+            safeLatest.put("fileSizeBytes", l.getFileSizeBytes());
+            safeLatest.put("status", rtcStatus);
+            safeLatest.put("versionNo", l.getVersionNo());
+            safeLatest.put("rejectionReason", l.getRejectionReason());
+            safeLatest.put("adminComments", l.getAdminComments());
+            safeLatest.put("submittedAt", l.getSubmittedAt());
+            safeLatest.put("verifiedAt", l.getVerifiedAt());
+        }
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("farmerId", farmer.getId());
+        res.put("rtcStatus", rtcStatus);
+        res.put("canSell", "VERIFIED".equals(rtcStatus));
         res.put("farmerVerificationStatus", farmer.getVerificationStatus());
-        res.put("latestApplication", latest.orElse(null));
+        res.put("latestApplication", safeLatest);
         res.put("history", history);
         return res;
     }
 
     public Map<String, Object> getAdminApplications(String statusFilter) {
         List<RtcVerification> all = rtcRepository.findAllByOrderBySubmittedAtDesc();
-        long pending = all.stream().filter(a -> "PENDING".equals(a.getStatus()) || "UNDER_REVIEW".equals(a.getStatus())).count();
-        long approved = all.stream().filter(a -> "APPROVED".equals(a.getStatus())).count();
-        long rejected = all.stream().filter(a -> "REJECTED".equals(a.getStatus())).count();
+        long pending = all.stream().filter(a -> "PENDING".equalsIgnoreCase(a.getStatus()) || "UNDER_REVIEW".equalsIgnoreCase(a.getStatus())).count();
+        long approved = all.stream().filter(a -> "APPROVED".equalsIgnoreCase(a.getStatus()) || "VERIFIED".equalsIgnoreCase(a.getStatus())).count();
+        long rejected = all.stream().filter(a -> "REJECTED".equalsIgnoreCase(a.getStatus())).count();
 
-        List<RtcVerification> filtered = (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter))
-                ? all.stream().filter(a -> a.getStatus().equalsIgnoreCase(statusFilter.trim())).toList()
-                : all;
+        List<RtcVerification> filtered;
+        if (statusFilter == null || statusFilter.isBlank() || "ALL".equalsIgnoreCase(statusFilter)) {
+            filtered = all;
+        } else if ("VERIFIED".equalsIgnoreCase(statusFilter) || "APPROVED".equalsIgnoreCase(statusFilter)) {
+            filtered = all.stream().filter(a -> "VERIFIED".equalsIgnoreCase(a.getStatus()) || "APPROVED".equalsIgnoreCase(a.getStatus())).toList();
+        } else {
+            filtered = all.stream().filter(a -> a.getStatus().equalsIgnoreCase(statusFilter.trim())).toList();
+        }
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("counts", Map.of(
@@ -174,11 +226,24 @@ public class RtcService {
     }
 
     @Transactional
-    public RtcVerification approveApplication(Long id, Long adminUserId, String comments) {
+    public RtcVerification approveApplication(Long id, Long adminUserId, String comments, Map<String, Object> verifiedFields) {
         RtcVerification rtc = rtcRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("RTC application not found."));
+        if (verifiedFields != null && !verifiedFields.isEmpty()) {
+            rtc.setFarmerName(defaultBlank(str(verifiedFields.get("farmerName")), rtc.getFarmerName()));
+            rtc.setFatherName(str(verifiedFields.get("fatherName")));
+            rtc.setRtcNumber(str(verifiedFields.get("rtcNumber")));
+            rtc.setSurveyNumber(str(verifiedFields.get("surveyNumber")));
+            rtc.setHissaNumber(str(verifiedFields.get("hissaNumber")));
+            rtc.setVillage(defaultBlank(str(verifiedFields.get("village")), rtc.getVillage()));
+            rtc.setHobli(str(verifiedFields.get("hobli")));
+            rtc.setTaluk(str(verifiedFields.get("taluk")));
+            rtc.setDistrict(defaultBlank(str(verifiedFields.get("district")), rtc.getDistrict()));
+            rtc.setLandExtent(str(verifiedFields.get("landExtent")));
+            rtc.setFarmerConfirmedJson(toJson(verifiedFields));
+        }
         String note = (comments != null && !comments.isBlank()) ? comments.trim() : "RTC verified and approved by Admin.";
-        rtc.setStatus("APPROVED");
+        rtc.setStatus("VERIFIED");
         rtc.setAdminId(adminUserId);
         rtc.setAdminComments(note);
         rtc.setRejectionReason(null);
@@ -191,10 +256,10 @@ public class RtcService {
         farmer.setVerificationNotes(note);
         farmerRepository.save(farmer);
 
-        saveAdminComment(id, adminUserId, "APPROVED", null, note);
+        saveAdminComment(id, adminUserId, "VERIFIED", null, note);
         recordHistory(rtc, adminUserId, "ADMIN", note);
         notifyFarmer(rtc.getUserId(), "RTC_APPROVED", "RTC Verification Approved",
-                "Your RTC document (v" + rtc.getVersionNo() + ") has been verified and approved.", rtc.getId());
+                "Your RTC has been successfully verified. You can now sell your crops on KrishiBazaar.", rtc.getId());
         return rtc;
     }
 

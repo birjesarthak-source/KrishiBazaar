@@ -60,6 +60,27 @@ public class FarmerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found."));
     }
 
+    /**
+     * Strict backend enforcement: farmers CANNOT create or publish crop listings
+     * until their RTC document has been verified and approved by an Admin.
+     */
+    private void assertFarmerRtcVerified(Farmer farmer) {
+        String status = farmer.getVerificationStatus() == null
+                ? "NOT_SUBMITTED"
+                : farmer.getVerificationStatus().trim().toUpperCase();
+        if (!"VERIFIED".equals(status)) {
+            String msg = switch (status) {
+                case "PENDING", "UNDER_REVIEW", "CHECKS_PASSED_PENDING_REVIEW", "PENDING_VERIFICATION" ->
+                        "Your RTC is awaiting admin verification. Selling is locked until approved.";
+                case "REJECTED" ->
+                        "Your RTC was rejected. Please re-upload a corrected RTC document to unlock crop selling.";
+                default ->
+                        "Upload your RTC document to unlock crop selling.";
+            };
+            throw new UnauthorizedActionException(msg);
+        }
+    }
+
     public FarmerDtos.FarmerProfileResponse getProfile(Long userId) {
         Farmer farmer = requireFarmerByUserId(userId);
         List<FarmerDtos.DocumentDto> docs = documentRepository.findByFarmerIdOrderByUploadedAtDesc(farmer.getId())
@@ -218,6 +239,7 @@ public class FarmerService {
             MultipartFile video
     ) {
         Farmer farmer = requireFarmerByUserId(userId);
+        assertFarmerRtcVerified(farmer);
         CropCategory category = resolveOrCreateCategory(req.getCategoryName());
 
         CropListing listing = new CropListing();
@@ -294,12 +316,18 @@ public class FarmerService {
         if (!listing.getFarmer().getId().equals(farmer.getId())) {
             throw new UnauthorizedActionException("You can only modify your own crop listings.");
         }
+        String requestedStatus = (req.getStatus() != null && !req.getStatus().isBlank())
+                ? req.getStatus().trim().toUpperCase()
+                : listing.getStatus();
+        if ("AVAILABLE".equalsIgnoreCase(requestedStatus)) {
+            assertFarmerRtcVerified(farmer);
+        }
 
         listing.setCategory(resolveOrCreateCategory(req.getCategoryName()));
         applyListingFields(listing, req, farmer);
 
-        if (req.getImageUrls() != null && !req.getImageUrls().isEmpty()) {
-            listing.getMedia().clear();
+        if (req.getImageUrls() != null) {
+            listing.getMedia().removeIf(m -> "IMAGE".equalsIgnoreCase(m.getMediaType()));
             boolean first = true;
             for (String url : req.getImageUrls()) {
                 if (url != null && !url.isBlank()) {
@@ -311,6 +339,17 @@ public class FarmerService {
                     listing.getMedia().add(m);
                     first = false;
                 }
+            }
+        }
+        if (req.getVideoUrl() != null) {
+            listing.getMedia().removeIf(m -> "VIDEO".equalsIgnoreCase(m.getMediaType()));
+            if (!req.getVideoUrl().isBlank()) {
+                CropMedia vm = new CropMedia();
+                vm.setCropListing(listing);
+                vm.setMediaType("VIDEO");
+                vm.setMediaUrl(req.getVideoUrl().trim());
+                vm.setPrimary(false);
+                listing.getMedia().add(vm);
             }
         }
 
