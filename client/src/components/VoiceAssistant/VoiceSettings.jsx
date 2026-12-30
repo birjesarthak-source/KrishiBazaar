@@ -1,5 +1,6 @@
 import React from 'react';
 import { Volume2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export default function VoiceSettings({
   labels,
@@ -12,6 +13,7 @@ export default function VoiceSettings({
   onToggleAutoSpeak,
   neuralTtsAvailable,
 }) {
+  const { t } = useTranslation();
   return (
     <div className="rounded-xl border border-line bg-ivory p-3 space-y-3 text-xs kb-voice-unicode">
       <div className="flex items-center justify-between">
@@ -21,7 +23,7 @@ export default function VoiceSettings({
         </span>
         {neuralTtsAvailable && (
           <span className="px-2 py-0.5 rounded-full bg-forest-50 text-forest-800 border border-forest-200 text-[10px] font-semibold">
-            Neural TTS Ready
+            {t('voiceExtra.neuralReady')}
           </span>
         )}
       </div>
@@ -59,7 +61,7 @@ export default function VoiceSettings({
           onChange={(e) => onSelectVoice(e.target.value)}
           className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-700/20"
         >
-          <option value="">Auto (Recommended)</option>
+          <option value="">{t('voiceExtra.autoRecommended')}</option>
           {availableVoices.map((v) => (
             <option key={v.voiceURI} value={v.voiceURI}>
               {v.name} ({v.lang})

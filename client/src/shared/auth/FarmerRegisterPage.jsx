@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Sprout, MapPin, Upload, ShieldAlert, CheckCircle2, X, Mail, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
@@ -49,6 +50,7 @@ function formatFileSize(bytes) {
 }
 
 export default function FarmerRegisterPage({ showToast }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { saveSession } = useAuth();
   const { locating, detectLocation } = useGeolocation();
@@ -236,8 +238,8 @@ export default function FarmerRegisterPage({ showToast }) {
         onResend={handleResendOtp}
         onBack={() => setStep('FORM')}
         isSuccess={step === 'SUCCESS'}
-        successTitle="Email Verified!"
-        successSubtitle="Your farmer account and RTC document have been submitted. Redirecting to your dashboard..."
+        successTitle={t('auth.emailVerified')}
+        successSubtitle={t('auth.settingUpSession')}
       />
     );
   }
@@ -251,9 +253,9 @@ export default function FarmerRegisterPage({ showToast }) {
               <Sprout className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-2xl font-black text-slate-900">Farmer Registration</h2>
+              <h2 className="text-2xl font-black text-slate-900">{t('auth.farmerRegTitle')}</h2>
               <p className="text-xs text-slate-500">
-                Create your direct seller account with Email OTP verification
+                {t('auth.farmerRegSubtitle')}
               </p>
             </div>
           </div>
@@ -264,7 +266,7 @@ export default function FarmerRegisterPage({ showToast }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Full Name *
+                {t('auth.fullNameReq')}
               </label>
               <input
                 type="text"
@@ -277,7 +279,7 @@ export default function FarmerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Email Address (OTP Verified) *
+                {t('auth.emailOtpReq')}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -294,12 +296,12 @@ export default function FarmerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Mobile Number (Optional)
+                {t('auth.mobileOptional')}
               </label>
               <input
                 type="tel"
                 maxLength={10}
-                placeholder="10-digit number"
+                placeholder={t('auth.mobilePlaceholder')}
                 value={form.mobileNumber}
                 onChange={(e) =>
                   setForm({
@@ -313,7 +315,7 @@ export default function FarmerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Profile Photo (Optional)
+                {t('auth.profilePhotoOptional')}
               </label>
               <input
                 type="file"
@@ -325,7 +327,7 @@ export default function FarmerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Password *
+                {t('auth.passwordReq')}
               </label>
               <input
                 type="password"
@@ -339,7 +341,7 @@ export default function FarmerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Confirm Password *
+                {t('auth.confirmPasswordReq')}
               </label>
               <input
                 type="password"
@@ -355,7 +357,7 @@ export default function FarmerRegisterPage({ showToast }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                State *
+                {t('auth.stateReq')}
               </label>
               <input
                 type="text"
@@ -369,7 +371,7 @@ export default function FarmerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                District *
+                {t('auth.districtReq')}
               </label>
               <input
                 type="text"
@@ -383,7 +385,7 @@ export default function FarmerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Village *
+                {t('auth.villageReq')}
               </label>
               <input
                 type="text"
@@ -398,12 +400,12 @@ export default function FarmerRegisterPage({ showToast }) {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-              Complete Farm Address *
+              {t('auth.farmAddressReq')}
             </label>
             <input
               type="text"
               required
-              placeholder="Survey No, Road, Landmark"
+              placeholder={t('auth.farmAddressPlaceholder')}
               value={form.farmAddress}
               onChange={(e) => setForm({ ...form, farmAddress: e.target.value })}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
@@ -413,7 +415,7 @@ export default function FarmerRegisterPage({ showToast }) {
           <div className="bg-agri-50/70 border border-agri-200/80 rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-extrabold text-agri-900">
-                Farm GPS Coordinates (Optional)
+                {t('auth.gpsTitle')}
               </div>
               <button
                 type="button"
@@ -422,7 +424,7 @@ export default function FarmerRegisterPage({ showToast }) {
                 className="bg-agri-600 hover:bg-agri-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5"
               >
                 <MapPin className="w-3.5 h-3.5" />
-                {locating ? 'Detecting...' : 'Use Browser Geolocation'}
+                {locating ? t('auth.detecting') : t('auth.useBrowserGps')}
               </button>
             </div>
 
@@ -430,7 +432,7 @@ export default function FarmerRegisterPage({ showToast }) {
               <input
                 type="number"
                 step="any"
-                placeholder="Latitude (e.g. 13.0040)"
+                placeholder={t('auth.latitudePlaceholder')}
                 value={form.latitude}
                 onChange={(e) => setForm({ ...form, latitude: e.target.value })}
                 className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
@@ -438,7 +440,7 @@ export default function FarmerRegisterPage({ showToast }) {
               <input
                 type="number"
                 step="any"
-                placeholder="Longitude (e.g. 77.9380)"
+                placeholder={t('auth.longitudePlaceholder')}
                 value={form.longitude}
                 onChange={(e) => setForm({ ...form, longitude: e.target.value })}
                 className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs"
@@ -452,7 +454,7 @@ export default function FarmerRegisterPage({ showToast }) {
                 onChange={(e) => setForm({ ...form, showExactLocation: e.target.checked })}
                 className="w-4 h-4 accent-agri-600"
               />
-              I consent to display my exact pickup coordinates publicly (otherwise only approximate district area is shown).
+              {t('auth.gpsConsent')}
             </label>
           </div>
 
@@ -464,10 +466,10 @@ export default function FarmerRegisterPage({ showToast }) {
           >
             <div>
               <label className="block text-xs font-extrabold text-slate-800">
-                Upload RTC Document (Mandatory) <span className="text-red-600">*</span>
+                {t('auth.uploadRtcReq')} <span className="text-red-600">*</span>
               </label>
               <p className="text-[11px] text-slate-600 mt-0.5">
-                Please upload your RTC document for farmer verification.
+                {t('auth.uploadRtcDesc')}
               </p>
             </div>
 
@@ -478,7 +480,7 @@ export default function FarmerRegisterPage({ showToast }) {
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-800 truncate">{documentFile.name}</p>
                     <p className="text-[11px] text-slate-500">
-                      {formatFileSize(documentFile.size)} • Ready to upload
+                      {formatFileSize(documentFile.size)} • {t('auth.readyToUpload')}
                     </p>
                   </div>
                 </div>
@@ -488,7 +490,7 @@ export default function FarmerRegisterPage({ showToast }) {
                   aria-label="Remove RTC document"
                   className="text-xs font-bold text-red-600 hover:text-red-700 inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-red-50 shrink-0"
                 >
-                  <X className="w-3.5 h-3.5" /> Remove
+                  <X className="w-3.5 h-3.5" /> {t('auth.remove')}
                 </button>
               </div>
             ) : (
@@ -501,9 +503,9 @@ export default function FarmerRegisterPage({ showToast }) {
               >
                 <Upload className={`w-4 h-4 shrink-0 ${rtcError ? 'text-red-600' : 'text-agri-600'}`} />
                 <div>
-                  <span className="block">Click to upload RTC document</span>
+                  <span className="block">{t('auth.clickToUploadRtc')}</span>
                   <span className="text-[11px] font-normal text-slate-500">
-                    Accepted formats: PDF, JPG, JPEG, PNG (Max size: 5 MB)
+                    {t('auth.rtcFormats')}
                   </span>
                 </div>
                 <input
@@ -525,7 +527,7 @@ export default function FarmerRegisterPage({ showToast }) {
             <div className="flex items-start gap-2 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
-                Note: Automated format checks validate file type and size only. Uploaded RTC documents receive pending review status until verified through an authorised process.
+                {t('auth.rtcFormatNote')}
               </span>
             </div>
           </div>
@@ -538,18 +540,18 @@ export default function FarmerRegisterPage({ showToast }) {
             {submitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Sending Verification Code...
+                {t('auth.sendingVerificationCode')}
               </>
             ) : (
-              'Continue & Verify Email'
+              t('auth.continueVerifyEmail')
             )}
           </button>
         </form>
 
         <div className="text-center text-xs text-slate-500">
-          Already registered?{' '}
+          {t('auth.alreadyRegistered')}{' '}
           <Link to="/login" className="font-bold text-agri-700 hover:underline">
-            Login here
+            {t('auth.loginHere')}
           </Link>
         </div>
       </div>

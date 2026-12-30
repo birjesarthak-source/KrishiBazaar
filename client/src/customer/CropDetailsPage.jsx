@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   MapPin,
@@ -20,6 +21,7 @@ import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
 
 export default function CropDetailsPage({ showToast }) {
+  const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
   const { isAuthenticated, isCustomer } = useAuth();
@@ -106,8 +108,8 @@ export default function CropDetailsPage({ showToast }) {
     }
   };
 
-  if (loading) return <LoadingSpinner label="Loading crop details..." />;
-  if (error || !crop) return <div className="max-w-4xl mx-auto p-6"><ErrorMessage message={error || 'Crop not found'} /></div>;
+  if (loading) return <LoadingSpinner label={t('cropDetails.loading')} />;
+  if (error || !crop) return <div className="max-w-4xl mx-auto p-6"><ErrorMessage message={error || t('cropDetails.notFound')} /></div>;
 
   const mediaItems = crop.media?.length
     ? crop.media
@@ -122,7 +124,7 @@ export default function CropDetailsPage({ showToast }) {
         onClick={() => navigate(-1)}
         className="text-xs font-semibold text-sage-600 hover:text-agri-900 inline-flex items-center gap-1.5 transition-colors"
       >
-        <ArrowLeft className="w-4 h-4" /> Back to Marketplace
+        <ArrowLeft className="w-4 h-4" /> {t('cropDetails.backToMarketplace')}
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -196,7 +198,7 @@ export default function CropDetailsPage({ showToast }) {
                 {crop.farmerVillage}, {crop.farmerDistrict}, {crop.farmerState}
               </span>
               <span className="bg-agri-50 border border-agri-200 text-agri-800 px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-agri-600" /> {crop.farmerVerificationStatus === 'VERIFIED' ? 'Verified Grower' : 'Pending Review'}
+                <ShieldCheck className="w-3.5 h-3.5 text-agri-600" /> {crop.farmerVerificationStatus === 'VERIFIED' ? t('cropDetails.verifiedGrower') : t('cropDetails.pendingReview')}
               </span>
             </div>
 
@@ -205,7 +207,7 @@ export default function CropDetailsPage({ showToast }) {
                 {crop.cropName}
               </h1>
               {crop.variety && (
-                <p className="text-sm font-medium text-sage-500 mt-0.5">Variety: {crop.variety}</p>
+                <p className="text-sm font-medium text-sage-500 mt-0.5">{t('cropDetails.variety')}: {crop.variety}</p>
               )}
             </div>
 
@@ -213,13 +215,13 @@ export default function CropDetailsPage({ showToast }) {
 
             <div className="grid grid-cols-2 gap-3 pt-4 border-t border-line">
               <div className="bg-cream border border-line rounded-xl p-3.5">
-                <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">Farm-Gate Price</div>
+                <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">{t('cropDetails.farmGatePrice')}</div>
                 <div className="font-display text-2xl font-bold text-agri-900 mt-0.5">
                   ₹{crop.pricePerUnit} <span className="font-sans text-xs font-medium text-sage-500">/ {crop.unit}</span>
                 </div>
               </div>
               <div className="bg-cream border border-line rounded-xl p-3.5">
-                <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">Available Stock</div>
+                <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">{t('cropDetails.availableStock')}</div>
                 <div className="font-display text-2xl font-bold text-charcoal mt-0.5">
                   {crop.quantityAvailable} <span className="font-sans text-xs font-medium text-sage-500">{crop.unit}</span>
                 </div>
@@ -229,30 +231,30 @@ export default function CropDetailsPage({ showToast }) {
             <div className="text-xs text-sage-700 space-y-2 bg-sand/60 rounded-xl p-4 border border-line">
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-terracotta-500 shrink-0" />
-                <span>Harvested: <strong className="text-charcoal">{crop.harvestDate}</strong></span>
+                <span>{t('cropDetails.harvested')}: <strong className="text-charcoal">{crop.harvestDate}</strong></span>
               </div>
-              <div>Grower: <strong className="text-charcoal">{crop.farmerName}</strong></div>
-              <div>Pickup Area: <strong className="text-charcoal">{crop.pickupLocationDisplay}</strong></div>
+              <div>{t('cropDetails.grower')}: <strong className="text-charcoal">{crop.farmerName}</strong></div>
+              <div>{t('cropDetails.pickupArea')}: <strong className="text-charcoal">{crop.pickupLocationDisplay}</strong></div>
               {(crop.qualityGrade || crop.packagingType || crop.minOrderQty || crop.shelfLifeDays || crop.moisturePercent) && (
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-2.5 mt-2 border-t border-line">
                   {crop.qualityGrade && (
-                    <div>Grade: <strong className="text-charcoal">{crop.qualityGrade}</strong></div>
+                    <div>{t('cropDetails.grade')}: <strong className="text-charcoal">{crop.qualityGrade}</strong></div>
                   )}
                   {crop.packagingType && (
-                    <div>Pack: <strong className="text-charcoal">{crop.packagingType}</strong></div>
+                    <div>{t('cropDetails.pack')}: <strong className="text-charcoal">{crop.packagingType}</strong></div>
                   )}
                   {crop.minOrderQty != null && (
-                    <div>Min Order: <strong className="text-charcoal">{crop.minOrderQty} {crop.unit}</strong></div>
+                    <div>{t('cropDetails.minOrder')}: <strong className="text-charcoal">{crop.minOrderQty} {crop.unit}</strong></div>
                   )}
                   {crop.shelfLifeDays != null && (
-                    <div>Shelf Life: <strong className="text-charcoal">{crop.shelfLifeDays} days</strong></div>
+                    <div>{t('cropDetails.shelfLife')}: <strong className="text-charcoal">{crop.shelfLifeDays} {t('cropDetails.days')}</strong></div>
                   )}
                   {crop.moisturePercent != null && (
-                    <div>Moisture: <strong className="text-charcoal">{crop.moisturePercent}%</strong></div>
+                    <div>{t('cropDetails.moisture')}: <strong className="text-charcoal">{crop.moisturePercent}%</strong></div>
                   )}
                   {crop.demoListing && (
                     <div className="text-[11px] text-earth-700 font-semibold col-span-2">
-                      Demo showcase listing (prices anchored to live Karnataka APMC rates)
+                      {t('cropDetails.demoNote')}
                     </div>
                   )}
                 </div>
@@ -264,7 +266,7 @@ export default function CropDetailsPage({ showToast }) {
                 href={`tel:+91${cleanPhone}`}
                 className="bg-agri-900 hover:bg-agri-800 text-ivory font-semibold py-3 rounded-full text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
               >
-                <Phone className="w-4 h-4 text-gold-300" /> Call Farmer
+                <Phone className="w-4 h-4 text-gold-300" /> {t('cropDetails.callFarmer')}
               </a>
               <a
                 href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Hello ${crop.farmerName}, I saw ${crop.cropName} on KrishiBazaar.`)}`}
@@ -272,7 +274,7 @@ export default function CropDetailsPage({ showToast }) {
                 rel="noreferrer"
                 className="bg-white hover:bg-agri-50 border border-line text-agri-900 font-semibold py-3 rounded-full text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
               >
-                <MessageCircle className="w-4 h-4 text-agri-600" /> WhatsApp
+                <MessageCircle className="w-4 h-4 text-agri-600" /> {t('cropDetails.whatsapp')}
               </a>
             </div>
           </div>
@@ -287,7 +289,7 @@ export default function CropDetailsPage({ showToast }) {
                   actionMode === 'enquiry' ? 'bg-white text-agri-900 shadow-sm' : 'text-sage-600'
                 }`}
               >
-                <MessageSquare className="w-3.5 h-3.5" /> Send Enquiry
+                <MessageSquare className="w-3.5 h-3.5" /> {t('cropDetails.sendEnquiryTab')}
               </button>
               <button
                 type="button"
@@ -296,7 +298,7 @@ export default function CropDetailsPage({ showToast }) {
                   actionMode === 'order' ? 'bg-white text-agri-900 shadow-sm' : 'text-sage-600'
                 }`}
               >
-                <ShoppingBag className="w-3.5 h-3.5" /> Pickup Order
+                <ShoppingBag className="w-3.5 h-3.5" /> {t('cropDetails.pickupOrderTab')}
               </button>
             </div>
 
@@ -305,7 +307,7 @@ export default function CropDetailsPage({ showToast }) {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                      Required Qty ({crop.unit})
+                      {t('cropDetails.requiredQty', { unit: crop.unit })}
                     </label>
                     <input
                       type="number"
@@ -319,7 +321,7 @@ export default function CropDetailsPage({ showToast }) {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                      Offer Price (₹/{crop.unit})
+                      {t('cropDetails.offerPrice', { unit: crop.unit })}
                     </label>
                     <input
                       type="number"
@@ -334,7 +336,7 @@ export default function CropDetailsPage({ showToast }) {
                 <textarea
                   rows="2"
                   required
-                  placeholder="Ask about quality, bulk rates, or pickup timing..."
+                  placeholder={t('cropDetails.enquiryPlaceholder')}
                   value={enqMessage}
                   onChange={(e) => setEnqMessage(e.target.value)}
                   className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
@@ -344,14 +346,14 @@ export default function CropDetailsPage({ showToast }) {
                   disabled={submitting}
                   className="w-full bg-agri-900 hover:bg-agri-800 text-ivory font-semibold py-3 rounded-full text-sm transition-colors"
                 >
-                  {submitting ? 'Sending...' : 'Send Enquiry to Farmer'}
+                  {submitting ? t('cropDetails.sending') : t('cropDetails.sendEnquiryBtn')}
                 </button>
               </form>
             ) : (
               <form onSubmit={handlePlaceOrder} className="space-y-3">
                 <div>
                   <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                    Order Quantity ({crop.unit})
+                    {t('cropDetails.orderQty', { unit: crop.unit })}
                   </label>
                   <input
                     type="number"
@@ -366,12 +368,12 @@ export default function CropDetailsPage({ showToast }) {
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                    Delivery / Pickup Coordination Address
+                    {t('cropDetails.deliveryAddress')}
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="Your address or pickup point"
+                    placeholder={t('cropDetails.addressPlaceholder')}
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
                     className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
@@ -379,20 +381,20 @@ export default function CropDetailsPage({ showToast }) {
                 </div>
                 <input
                   type="text"
-                  placeholder="Pickup notes (optional)"
+                  placeholder={t('cropDetails.pickupNotesPlaceholder')}
                   value={pickupNotes}
                   onChange={(e) => setPickupNotes(e.target.value)}
                   className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-agri-700"
                 />
                 <div className="text-xs font-semibold text-agri-900 bg-agri-50 border border-agri-100 rounded-xl p-3">
-                  Estimated Total: <strong>₹{((Number(orderQty) || 0) * Number(crop.pricePerUnit || 0)).toLocaleString('en-IN')}</strong> · Direct pickup, no online payment
+                  {t('cropDetails.estimatedTotal')} <strong>₹{((Number(orderQty) || 0) * Number(crop.pricePerUnit || 0)).toLocaleString('en-IN')}</strong> · {t('cropDetails.directPickupNote')}
                 </div>
                 <button
                   type="submit"
                   disabled={submitting || crop.status !== 'AVAILABLE'}
                   className="w-full bg-terracotta-500 hover:bg-terracotta-600 text-ivory font-semibold py-3 rounded-full text-sm transition-colors"
                 >
-                  {submitting ? 'Submitting...' : 'Place Pickup Order'}
+                  {submitting ? t('cropDetails.submitting') : t('cropDetails.placeOrderBtn')}
                 </button>
               </form>
             )}

@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { AuthProvider } from './shared/hooks/useAuth';
 import Navbar from './shared/components/Navbar';
 import Footer from './shared/components/Footer';
@@ -23,6 +24,7 @@ const AnalyticsDashboardPage = lazy(() => import('./analytics/AnalyticsDashboard
 const AdminDashboardPage = lazy(() => import('./admin/AdminDashboardPage'));
 
 export default function App() {
+  const { t } = useTranslation();
   const [toasts, setToasts] = useState([]);
   const [voiceOpen, setVoiceOpen] = useState(false);
 
@@ -51,7 +53,7 @@ export default function App() {
             <Suspense
               fallback={
                 <div className="max-w-7xl mx-auto px-4 py-16 text-center text-sm text-sage-600">
-                  Loading...
+                  {t('common.loading')}
                 </div>
               }
             >

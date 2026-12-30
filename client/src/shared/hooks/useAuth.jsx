@@ -26,9 +26,16 @@ export function AuthProvider({ children }) {
     setUser(authData.user);
     api.get('/api/user/language').then((res) => {
       const lang = res?.data?.language;
-      if (lang === 'en' || lang === 'kn') {
+      const configured = Boolean(res?.data?.configured);
+      const localLang = localStorage.getItem('kb_lang');
+      if (configured && (lang === 'en' || lang === 'kn')) {
         i18n.changeLanguage(lang);
         localStorage.setItem('kb_lang', lang);
+        const voiceLang = lang === 'kn' ? 'kn-IN' : 'en-IN';
+        localStorage.setItem('kb_voice_language', voiceLang);
+        window.dispatchEvent(new CustomEvent('kb-language-change', { detail: { language: lang, voiceLang } }));
+      } else if (!configured && (localLang === 'kn' || localLang === 'en')) {
+        api.put('/api/user/language', { language: localLang }).catch(() => {});
       }
     }).catch(() => {});
   }, []);

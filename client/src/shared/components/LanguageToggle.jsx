@@ -13,6 +13,9 @@ export default function LanguageToggle({ className = '' }) {
     await i18n.changeLanguage(nextLang);
     try {
       localStorage.setItem('kb_lang', nextLang);
+      const voiceLang = nextLang === 'kn' ? 'kn-IN' : 'en-IN';
+      localStorage.setItem('kb_voice_language', voiceLang);
+      window.dispatchEvent(new CustomEvent('kb-language-change', { detail: { language: nextLang, voiceLang } }));
       if (isAuthenticated) {
         await api.put('/api/user/language', { language: nextLang }).catch(() => {});
       }

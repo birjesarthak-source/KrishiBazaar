@@ -1,5 +1,6 @@
 import React from 'react';
 import { SlidersHorizontal, MapPin, RotateCcw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export default function FilterPanel({
   categories = [],
@@ -9,35 +10,36 @@ export default function FilterPanel({
   locating,
   onReset,
 }) {
+  const { t } = useTranslation();
   return (
     <div className="bg-white rounded-2xl border border-line p-5 shadow-card space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-charcoal flex items-center gap-2">
-          <SlidersHorizontal className="w-3.5 h-3.5 text-terracotta-500" /> Refine Harvests
+          <SlidersHorizontal className="w-3.5 h-3.5 text-terracotta-500" /> {t('marketplacePage.refineHarvests')}
         </h3>
         <button
           type="button"
           onClick={onReset}
           className="text-xs font-semibold text-sage-600 hover:text-terracotta-600 inline-flex items-center gap-1 transition-colors"
         >
-          <RotateCcw className="w-3.5 h-3.5" /> Reset all
+          <RotateCcw className="w-3.5 h-3.5" /> {t('marketplacePage.resetAll')}
         </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div>
           <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-            Category
+            {t('marketplacePage.category')}
           </label>
           <select
             value={filters.category}
             onChange={(e) => onChange({ ...filters, category: e.target.value })}
             className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
           >
-            <option value="All">All Categories</option>
+            <option value="All">{t('marketplacePage.allCategories')}</option>
             {categories.map((c) => (
               <option key={c.id || c.name} value={c.name}>
-                {c.name}
+                {t(`common.categories.${c.name}`, c.name)}
               </option>
             ))}
           </select>
@@ -45,7 +47,7 @@ export default function FilterPanel({
 
         <div>
           <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-            State
+            {t('marketplacePage.state')}
           </label>
           <input
             type="text"
@@ -58,7 +60,7 @@ export default function FilterPanel({
 
         <div>
           <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-            District
+            {t('marketplacePage.district')}
           </label>
           <input
             type="text"
@@ -72,7 +74,7 @@ export default function FilterPanel({
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-              Min ₹
+              {t('marketplacePage.minPrice')}
             </label>
             <input
               type="number"
@@ -85,7 +87,7 @@ export default function FilterPanel({
           </div>
           <div>
             <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-              Max ₹
+              {t('marketplacePage.maxPrice')}
             </label>
             <input
               type="number"
@@ -100,7 +102,7 @@ export default function FilterPanel({
 
         <div>
           <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-            Min Qty
+            {t('marketplacePage.minQty')}
           </label>
           <input
             type="number"
@@ -114,17 +116,17 @@ export default function FilterPanel({
 
         <div>
           <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-            Sort By
+            {t('marketplacePage.sortBy')}
           </label>
           <select
             value={filters.sortBy}
             onChange={(e) => onChange({ ...filters, sortBy: e.target.value })}
             className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
           >
-            <option value="recent">Newest Harvests</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-            <option value="distance">Nearest Farms</option>
+            <option value="recent">{t('marketplacePage.sortRecent')}</option>
+            <option value="price_asc">{t('marketplacePage.sortPriceAsc')}</option>
+            <option value="price_desc">{t('marketplacePage.sortPriceDesc')}</option>
+            <option value="distance">{t('marketplacePage.sortDistance')}</option>
           </select>
         </div>
       </div>
@@ -138,12 +140,12 @@ export default function FilterPanel({
             className="bg-agri-50 hover:bg-agri-100 text-agri-900 border border-agri-200 px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
           >
             <MapPin className="w-3.5 h-3.5 text-terracotta-500" />
-            {locating ? 'Locating...' : 'Farms near me'}
+            {locating ? t('marketplacePage.locating') : t('marketplacePage.farmsNearMe')}
           </button>
 
           {filters.maxDistanceKm !== '' && (
             <div className="flex items-center gap-2 text-xs font-medium text-sage-700">
-              <span>Within</span>
+              <span>{t('marketplacePage.within')}</span>
               <select
                 value={filters.maxDistanceKm}
                 onChange={(e) => onChange({ ...filters, maxDistanceKm: e.target.value })}

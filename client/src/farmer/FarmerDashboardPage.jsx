@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Sprout,
   Plus,
@@ -20,6 +21,7 @@ import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
 
 export default function FarmerDashboardPage({ showToast }) {
+  const { t } = useTranslation();
   const [dashboard, setDashboard] = useState(null);
   const [profile, setProfile] = useState(null);
   const [enquiries, setEnquiries] = useState([]);
@@ -80,7 +82,7 @@ export default function FarmerDashboardPage({ showToast }) {
     }
   };
 
-  if (loading) return <LoadingSpinner label="Loading Farmer Studio..." />;
+  if (loading) return <LoadingSpinner label={t('farmerDash.loading')} />;
   if (error) {
     return (
       <div className="max-w-6xl mx-auto p-6">
@@ -96,10 +98,10 @@ export default function FarmerDashboardPage({ showToast }) {
         <div className="bg-grid-pattern absolute inset-0 opacity-40 pointer-events-none" />
         <div className="relative space-y-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300">
-            <Sprout className="w-3.5 h-3.5" /> Farmer Studio
+            <Sprout className="w-3.5 h-3.5" /> {t('farmerStudio')}
           </span>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight">
-            Welcome, {profile?.fullName}
+            {t('farmerDash.welcome', { name: profile?.fullName })}
           </h1>
           <p className="text-xs sm:text-sm text-sage-200 flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
@@ -107,7 +109,7 @@ export default function FarmerDashboardPage({ showToast }) {
               {profile?.village}, {profile?.district}, {profile?.state}
             </span>
             <span className="bg-white/10 border border-white/15 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
-              {profile?.verificationStatus}
+              {t(`common.status.${profile?.verificationStatus}`, profile?.verificationStatus)}
             </span>
           </p>
         </div>
@@ -117,25 +119,25 @@ export default function FarmerDashboardPage({ showToast }) {
             to="/farmer/add-crop"
             className="bg-terracotta-500 hover:bg-terracotta-600 text-ivory font-semibold px-5 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5 shadow-sm transition-colors"
           >
-            <Plus className="w-4 h-4" /> List Harvest
+            <Plus className="w-4 h-4" /> {t('farmerDash.listHarvest')}
           </Link>
           <Link
             to="/farmer/manage-crops"
             className="bg-white/10 hover:bg-white/20 border border-white/20 text-ivory font-semibold px-4 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5 transition-colors"
           >
-            <ListChecks className="w-4 h-4" /> Manage
+            <ListChecks className="w-4 h-4" /> {t('farmerDash.manage')}
           </Link>
           <Link
             to="/farmer/rtc-verification"
             className="bg-white/10 hover:bg-white/20 border border-white/20 text-ivory font-semibold px-4 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5 transition-colors"
           >
-            RTC Verification
+            {t('rtcVerification')}
           </Link>
           <Link
             to="/analytics"
             className="bg-white/10 hover:bg-white/20 border border-white/20 text-gold-300 font-semibold px-4 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5 transition-colors"
           >
-            <BarChart3 className="w-4 h-4" /> Insights
+            <BarChart3 className="w-4 h-4" /> {t('farmerDash.insights')}
           </Link>
         </div>
       </div>
@@ -143,12 +145,12 @@ export default function FarmerDashboardPage({ showToast }) {
       {/* KPI Cards including Live Order Revenue */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         {[
-          { label: 'Total Listings', val: dashboard?.totalListings ?? 0, tone: 'text-charcoal' },
-          { label: 'Available', val: dashboard?.availableCrops ?? 0, tone: 'text-agri-700' },
-          { label: 'Sold Lots', val: dashboard?.soldCrops ?? 0, tone: 'text-agri-900' },
-          { label: 'Enquiries', val: dashboard?.pendingEnquiries ?? 0, tone: 'text-terracotta-600' },
-          { label: 'Pending Orders', val: dashboard?.pendingOrders ?? 0, tone: 'text-earth-700' },
-          { label: 'Order Revenue', val: `₹${Math.round(revenueMetrics.completedRevenue).toLocaleString('en-IN')}`, tone: 'text-agri-900', icon: IndianRupee },
+          { label: t('farmerDash.totalListings'), val: dashboard?.totalListings ?? 0, tone: 'text-charcoal' },
+          { label: t('farmerDash.available'), val: dashboard?.availableCrops ?? 0, tone: 'text-agri-700' },
+          { label: t('farmerDash.soldLots'), val: dashboard?.soldCrops ?? 0, tone: 'text-agri-900' },
+          { label: t('farmerDash.enquiries'), val: dashboard?.pendingEnquiries ?? 0, tone: 'text-terracotta-600' },
+          { label: t('farmerDash.pendingOrders'), val: dashboard?.pendingOrders ?? 0, tone: 'text-earth-700' },
+          { label: t('farmerDash.orderRevenue'), val: `₹${Math.round(revenueMetrics.completedRevenue).toLocaleString('en-IN')}`, tone: 'text-agri-900', icon: IndianRupee },
         ].map((card) => (
           <div key={card.label} className="bg-white rounded-2xl border border-line p-4 shadow-card">
             <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">{card.label}</div>
@@ -161,8 +163,8 @@ export default function FarmerDashboardPage({ showToast }) {
       <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-display text-xl font-semibold text-charcoal">Listed Quantities</h3>
-            <p className="text-xs text-sage-500 mt-0.5">Live stock across your active crop listings.</p>
+            <h3 className="font-display text-xl font-semibold text-charcoal">{t('farmerDash.listedQuantities')}</h3>
+            <p className="text-xs text-sage-500 mt-0.5">{t('farmerDash.listedQuantitiesDesc')}</p>
           </div>
           <Sprout className="w-5 h-5 text-agri-600" />
         </div>
@@ -193,7 +195,7 @@ export default function FarmerDashboardPage({ showToast }) {
           </div>
         ) : (
           <div className="py-12 text-center text-sm text-sage-400">
-            No crops listed yet. Publish your first harvest to see live charts.
+            {t('farmerDash.emptyChart')}
           </div>
         )}
       </div>
@@ -202,10 +204,10 @@ export default function FarmerDashboardPage({ showToast }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
           <h3 className="font-display text-xl font-semibold text-charcoal flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-agri-700" /> Buyer Enquiries ({enquiries.length})
+            <MessageSquare className="w-5 h-5 text-agri-700" /> {t('farmerDash.buyerEnquiries', { count: enquiries.length })}
           </h3>
           {enquiries.length === 0 ? (
-            <p className="text-sm text-sage-500">No enquiries received yet.</p>
+            <p className="text-sm text-sage-500">{t('farmerDash.noEnquiries')}</p>
           ) : (
             <div className="space-y-3">
               {enquiries.map((e) => (
@@ -219,7 +221,7 @@ export default function FarmerDashboardPage({ showToast }) {
                       </p>
                     </div>
                     <span className="bg-white border border-line px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-agri-800 shrink-0">
-                      {e.status}
+                      {t(`common.status.${e.status}`, e.status)}
                     </span>
                   </div>
                   <p className="text-xs text-sage-700 italic">“{e.message}”</p>
@@ -233,13 +235,13 @@ export default function FarmerDashboardPage({ showToast }) {
                           onClick={() => handleEnquiryAction(e.id, 'ACCEPTED')}
                           className="bg-agri-900 text-ivory text-xs font-semibold px-3.5 py-1.5 rounded-full inline-flex items-center gap-1"
                         >
-                          <Check className="w-3.5 h-3.5" /> Accept
+                          <Check className="w-3.5 h-3.5" /> {t('farmerDash.accept')}
                         </button>
                         <button
                           onClick={() => handleEnquiryAction(e.id, 'REJECTED')}
                           className="bg-terracotta-50 text-terracotta-700 border border-terracotta-200 text-xs font-semibold px-3.5 py-1.5 rounded-full inline-flex items-center gap-1"
                         >
-                          <X className="w-3.5 h-3.5" /> Decline
+                          <X className="w-3.5 h-3.5" /> {t('farmerDash.decline')}
                         </button>
                         <button
                           type="button"
@@ -263,7 +265,7 @@ export default function FarmerDashboardPage({ showToast }) {
                           }}
                           className="bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold px-3.5 py-1.5 rounded-full inline-flex items-center gap-1"
                         >
-                          Counteroffer
+                          {t('farmerDash.counteroffer')}
                         </button>
                       </>
                     )}
@@ -276,10 +278,10 @@ export default function FarmerDashboardPage({ showToast }) {
 
         <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
           <h3 className="font-display text-xl font-semibold text-charcoal flex items-center gap-2">
-            <Package className="w-5 h-5 text-terracotta-500" /> Pickup Orders ({orders.length})
+            <Package className="w-5 h-5 text-terracotta-500" /> {t('farmerDash.pickupOrders', { count: orders.length })}
           </h3>
           {orders.length === 0 ? (
-            <p className="text-sm text-sage-500">No pickup orders yet.</p>
+            <p className="text-sm text-sage-500">{t('farmerDash.noOrders')}</p>
           ) : (
             <div className="space-y-3">
               {orders.map((o) => (
@@ -289,10 +291,10 @@ export default function FarmerDashboardPage({ showToast }) {
                       <span className="font-bold text-sm text-charcoal">
                         {o.items?.[0]?.cropName} ({o.items?.[0]?.quantity} {o.items?.[0]?.unit})
                       </span>
-                      <p className="text-xs font-semibold text-agri-800">₹{o.totalAmount} · Order #{o.id}</p>
+                      <p className="text-xs font-semibold text-agri-800">₹{o.totalAmount} · {t('farmerDash.orderNumber', { id: o.id })}</p>
                     </div>
                     <span className="bg-agri-100 text-agri-900 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0">
-                      {o.status}
+                      {t(`common.status.${o.status}`, o.status)}
                     </span>
                   </div>
                   <p className="text-xs text-sage-600">
@@ -301,17 +303,17 @@ export default function FarmerDashboardPage({ showToast }) {
                   <div className="flex flex-wrap gap-2">
                     {o.status === 'PENDING' && (
                       <button onClick={() => handleOrderAction(o.id, 'CONFIRMED')} className="bg-agri-900 text-ivory text-xs font-semibold px-4 py-1.5 rounded-full">
-                        Confirm Order
+                        {t('farmerDash.confirmOrder')}
                       </button>
                     )}
                     {o.status === 'CONFIRMED' && (
                       <button onClick={() => handleOrderAction(o.id, 'READY_FOR_PICKUP')} className="bg-earth-500 text-ivory text-xs font-semibold px-4 py-1.5 rounded-full">
-                        Ready for Pickup
+                        {t('farmerDash.readyForPickup')}
                       </button>
                     )}
                     {o.status === 'READY_FOR_PICKUP' && (
                       <button onClick={() => handleOrderAction(o.id, 'COMPLETED')} className="bg-agri-600 text-ivory text-xs font-semibold px-4 py-1.5 rounded-full">
-                        Mark Completed
+                        {t('farmerDash.markCompleted')}
                       </button>
                     )}
                   </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Heart, MessageSquare, Package, User, Clock, ArrowUpRight, MapPin } from 'lucide-react';
 import { customerService } from '../shared/services/customerService';
 import { negotiationService } from '../shared/services/negotiationService';
@@ -8,6 +9,7 @@ import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
 
 export default function CustomerDashboardPage({ showToast }) {
+  const { t } = useTranslation();
   const [profile, setProfile] = useState(null);
   const [favourites, setFavourites] = useState([]);
   const [enquiries, setEnquiries] = useState([]);
@@ -56,7 +58,7 @@ export default function CustomerDashboardPage({ showToast }) {
     }
   };
 
-  if (loading) return <LoadingSpinner label="Loading your account..." />;
+  if (loading) return <LoadingSpinner label={t('customerDash.loading')} />;
   if (error) {
     return (
       <div className="max-w-6xl mx-auto p-6">
@@ -72,10 +74,10 @@ export default function CustomerDashboardPage({ showToast }) {
         <div className="bg-grid-pattern absolute inset-0 opacity-40 pointer-events-none" />
         <div className="relative space-y-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300">
-            <User className="w-3.5 h-3.5" /> Buyer Account
+            <User className="w-3.5 h-3.5" /> {t('customerDash.buyerAccount')}
           </span>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight">
-            Hello, {profile?.fullName}
+            {t('customerDash.hello', { name: profile?.fullName })}
           </h1>
           <p className="text-xs sm:text-sm text-sage-200 flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
@@ -90,17 +92,17 @@ export default function CustomerDashboardPage({ showToast }) {
           to="/marketplace"
           className="relative inline-flex items-center gap-2 bg-ivory hover:bg-sand text-agri-900 font-semibold px-5 py-2.5 rounded-full text-sm shadow-sm transition-colors"
         >
-          Browse Harvests <ArrowUpRight className="w-4 h-4" />
+          {t('customerDash.browseHarvests')} <ArrowUpRight className="w-4 h-4" />
         </Link>
       </div>
 
       {/* Stat Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Saved Crops', value: favourites.length, icon: Heart, accent: 'text-terracotta-500 bg-terracotta-50' },
-          { label: 'Active Enquiries', value: enquiries.length, icon: MessageSquare, accent: 'text-agri-800 bg-agri-50' },
-          { label: 'Pickup Orders', value: orders.length, icon: Package, accent: 'text-earth-700 bg-earth-50' },
-          { label: 'Recently Viewed', value: recentCrops.length, icon: Clock, accent: 'text-sage-700 bg-sand' },
+          { label: t('customerDash.savedCrops'), value: favourites.length, icon: Heart, accent: 'text-terracotta-500 bg-terracotta-50' },
+          { label: t('customerDash.activeEnquiries'), value: enquiries.length, icon: MessageSquare, accent: 'text-agri-800 bg-agri-50' },
+          { label: t('customerDash.pickupOrders'), value: orders.length, icon: Package, accent: 'text-earth-700 bg-earth-50' },
+          { label: t('customerDash.recentlyViewed'), value: recentCrops.length, icon: Clock, accent: 'text-sage-700 bg-sand' },
         ].map((s) => {
           const Icon = s.icon;
           return (
@@ -121,15 +123,15 @@ export default function CustomerDashboardPage({ showToast }) {
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl font-semibold text-charcoal">
-            Saved Harvests
+            {t('customerDash.savedHarvests')}
           </h2>
           <Link to="/marketplace" className="text-xs font-semibold text-agri-800 hover:text-terracotta-600">
-            Find more →
+            {t('customerDash.findMore')}
           </Link>
         </div>
         {favourites.length === 0 ? (
           <div className="bg-white rounded-2xl border border-line p-8 text-center text-sm text-sage-500">
-            Tap the heart on any crop card in the marketplace to keep it saved here.
+            {t('customerDash.savedEmpty')}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -143,7 +145,7 @@ export default function CustomerDashboardPage({ showToast }) {
       {/* Recently Viewed */}
       {recentCrops.length > 0 && (
         <section className="space-y-4">
-          <h2 className="font-display text-2xl font-semibold text-charcoal">Recently Viewed</h2>
+          <h2 className="font-display text-2xl font-semibold text-charcoal">{t('customerDash.recentlyViewed')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {recentCrops.slice(0, 4).map((crop) => (
               <CropCard key={crop.id} crop={crop} />
@@ -156,10 +158,10 @@ export default function CustomerDashboardPage({ showToast }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
           <h3 className="font-display text-xl font-semibold text-charcoal flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-agri-700" /> Enquiries ({enquiries.length})
+            <MessageSquare className="w-5 h-5 text-agri-700" /> {t('customerDash.enquiriesCount', { count: enquiries.length })}
           </h3>
           {enquiries.length === 0 ? (
-            <p className="text-sm text-sage-500">No enquiries sent yet.</p>
+            <p className="text-sm text-sage-500">{t('customerDash.noEnquiries')}</p>
           ) : (
             <div className="space-y-3">
               {enquiries.map((e) => (
@@ -167,14 +169,14 @@ export default function CustomerDashboardPage({ showToast }) {
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-charcoal">{e.cropName}</span>
                     <span className="bg-white border border-line px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-agri-800">
-                      {e.status}
+                      {t(`common.status.${e.status}`, e.status)}
                     </span>
                   </div>
                   <p className="text-xs text-sage-600">
-                    Grower: {e.farmerName} ({e.farmerMobile}) · Qty: {e.requestedQuantity} {e.unit}
+                    {t('customerDash.growerLine', { name: e.farmerName, mobile: e.farmerMobile, qty: e.requestedQuantity, unit: e.unit })}
                   </p>
                   {e.farmerReply && (
-                    <p className="text-xs font-semibold text-agri-800 pt-1">Reply: “{e.farmerReply}”</p>
+                    <p className="text-xs font-semibold text-agri-800 pt-1">{t('customerDash.replyPrefix')} “{e.farmerReply}”</p>
                   )}
                   {e.status === 'COUNTERED' && (
                     <div className="flex items-center gap-2 pt-2">
@@ -184,14 +186,14 @@ export default function CustomerDashboardPage({ showToast }) {
                           try {
                             await negotiationService.customerRespond(e.id, 'ACCEPT', 'Accepted farmer counteroffer');
                             showToast('Counteroffer accepted! You can now confirm your order.', 'success');
-                            loadAll();
+                            loadData();
                           } catch (err) {
                             showToast(err.message || 'Failed to accept counteroffer.', 'error');
                           }
                         }}
                         className="bg-agri-900 text-ivory text-xs font-semibold px-3 py-1 rounded-full"
                       >
-                        Accept Counteroffer
+                        {t('customerDash.acceptCounteroffer')}
                       </button>
                       <button
                         type="button"
@@ -199,14 +201,14 @@ export default function CustomerDashboardPage({ showToast }) {
                           try {
                             await negotiationService.customerRespond(e.id, 'REJECT', 'Rejected farmer counteroffer');
                             showToast('Counteroffer rejected.', 'info');
-                            loadAll();
+                            loadData();
                           } catch (err) {
                             showToast(err.message || 'Failed to reject counteroffer.', 'error');
                           }
                         }}
                         className="bg-terracotta-50 text-terracotta-700 border border-terracotta-200 text-xs font-semibold px-3 py-1 rounded-full"
                       >
-                        Reject
+                        {t('customerDash.reject')}
                       </button>
                     </div>
                   )}
@@ -218,18 +220,18 @@ export default function CustomerDashboardPage({ showToast }) {
 
         <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
           <h3 className="font-display text-xl font-semibold text-charcoal flex items-center gap-2">
-            <Package className="w-5 h-5 text-terracotta-500" /> Pickup Orders ({orders.length})
+            <Package className="w-5 h-5 text-terracotta-500" /> {t('customerDash.pickupOrdersCount', { count: orders.length })}
           </h3>
           {orders.length === 0 ? (
-            <p className="text-sm text-sage-500">No pickup orders placed yet.</p>
+            <p className="text-sm text-sage-500">{t('customerDash.noOrders')}</p>
           ) : (
             <div className="space-y-3">
               {orders.map((o) => (
                 <div key={o.id} className="p-4 rounded-xl border border-line bg-cream space-y-2">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-charcoal">Order #{o.id} · ₹{o.totalAmount}</span>
+                    <span className="font-bold text-charcoal">{t('farmerDash.orderNumber', { id: o.id })} · ₹{o.totalAmount}</span>
                     <span className="bg-agri-100 text-agri-900 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
-                      {o.status}
+                      {t(`common.status.${o.status}`, o.status)}
                     </span>
                   </div>
                   <p className="text-xs text-sage-700 font-medium">
@@ -241,7 +243,7 @@ export default function CustomerDashboardPage({ showToast }) {
                       onClick={() => handleCancelOrder(o.id)}
                       className="text-xs font-semibold text-terracotta-600 hover:underline"
                     >
-                      Cancel order
+                      {t('customerDash.cancelOrder')}
                     </button>
                   )}
                 </div>

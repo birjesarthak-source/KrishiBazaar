@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   BarChart,
   Bar,
@@ -104,30 +105,31 @@ function HeroStat({ icon: Icon, label, value, sub, gradient }) {
 }
 
 function TrendBadge({ direction }) {
+  const { t } = useTranslation();
   if (direction === 'Upward' || direction === 'Rising') {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-        <ArrowUpRight className="w-3 h-3" /> Rising
+        <ArrowUpRight className="w-3 h-3" /> {t('analyticsPage.trendRising')}
       </span>
     );
   }
   if (direction === 'Softening') {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
-        <ArrowDownRight className="w-3 h-3" /> Falling
+        <ArrowDownRight className="w-3 h-3" /> {t('analyticsPage.trendFalling')}
       </span>
     );
   }
   if (direction === 'Insufficient History') {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200/80">
-        <Sparkles className="w-3 h-3" /> New today
+        <Sparkles className="w-3 h-3" /> {t('analyticsPage.trendNewToday')}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sand text-sage-700 border border-line">
-      <Minus className="w-3 h-3" /> Steady
+      <Minus className="w-3 h-3" /> {t('analyticsPage.trendSteady')}
     </span>
   );
 }
@@ -149,6 +151,7 @@ function shortDateLabel(isoDate) {
 }
 
 export default function AnalyticsDashboardPage() {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') || 'overview';
   const normalizedTab =
@@ -346,7 +349,7 @@ export default function AnalyticsDashboardPage() {
     return { totalKg, cropCount: cropList.length, markets, featuredCrop, rain7d, tempRange };
   }, [supply, prices, insights, weather]);
 
-  if (loading) return <LoadingSpinner label="Loading Karnataka Market Insights..." />;
+  if (loading) return <LoadingSpinner label={t('analyticsPage.loading')} />;
   if (error) {
     return (
       <div className="max-w-6xl mx-auto p-6">
@@ -356,10 +359,10 @@ export default function AnalyticsDashboardPage() {
   }
 
   const tabs = [
-    { id: 'overview', label: 'Overview', icon: BarChart3 },
-    { id: 'prices', label: 'Market Prices', icon: IndianRupee },
-    { id: 'weather', label: 'Weather', icon: CloudSun },
-    { id: 'recommendations', label: 'What to Grow', icon: Compass },
+    { id: 'overview', label: t('analyticsPage.tabs.overview'), icon: BarChart3 },
+    { id: 'prices', label: t('analyticsPage.tabs.prices'), icon: IndianRupee },
+    { id: 'weather', label: t('analyticsPage.tabs.weather'), icon: CloudSun },
+    { id: 'recommendations', label: t('analyticsPage.tabs.recommendations'), icon: Compass },
   ];
 
   const districts = recommendations?.availableDistricts || insights?.availableDistricts || REGION_CONFIG.districts;
@@ -377,18 +380,18 @@ export default function AnalyticsDashboardPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 bg-white/10 backdrop-blur-sm border border-white/20 px-3 py-1 rounded-full text-[11px] font-bold text-ivory">
                 <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
-                {REGION_CONFIG.phaseLabel}
+                {t('common.phaseLabel')}
               </span>
               <span className="inline-flex items-center gap-1 bg-gold-400/20 border border-gold-300/30 px-3 py-1 rounded-full text-[11px] font-bold text-gold-200">
-                <Sparkles className="w-3 h-3" /> Live APMCs &amp; Weather
+                <Sparkles className="w-3 h-3" /> {t('analyticsPage.liveApmcsWeather')}
               </span>
             </div>
 
             <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight leading-tight text-ivory">
-              Karnataka Farm Insights
+              {t('analyticsPage.title')}
             </h1>
             <p className="text-sm text-sage-200 leading-relaxed">
-              Live mandi rates, local weather forecasts, and district-specific crop recommendations across all 31 districts of Karnataka.
+              {t('analyticsPage.subtitle')}
             </p>
           </div>
 
@@ -402,7 +405,7 @@ export default function AnalyticsDashboardPage() {
                 aria-label="Select Karnataka district"
               >
                 <option value="" className="text-charcoal bg-ivory">
-                  All Karnataka (Statewide)
+                  {t('analyticsPage.allKarnataka')}
                 </option>
                 {districts.map((d) => (
                   <option key={d} value={d} className="text-charcoal bg-ivory">
@@ -418,7 +421,7 @@ export default function AnalyticsDashboardPage() {
               className="inline-flex items-center gap-2 bg-ivory text-agri-900 hover:bg-sand text-xs sm:text-sm font-bold px-4 py-2.5 rounded-2xl shadow-sm transition-all"
             >
               <RefreshCw className="w-4 h-4" />
-              Refresh
+              {t('analyticsPage.refresh')}
             </button>
           </div>
         </div>
@@ -428,28 +431,28 @@ export default function AnalyticsDashboardPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <HeroStat
           icon={Sprout}
-          label="Fresh Stock Listed"
+          label={t('analyticsPage.freshStockListed')}
           value={`${Math.round(kpis.totalKg).toLocaleString()} kg`}
-          sub={`${kpis.cropCount} crop${kpis.cropCount === 1 ? '' : 's'} in Karnataka`}
+          sub={t('analyticsPage.cropsInKarnataka', { count: kpis.cropCount })}
           gradient="from-agri-700 to-agri-900"
         />
         <HeroStat
           icon={IndianRupee}
-          label={kpis.featuredCrop ? `${kpis.featuredCrop.cropName} Mandi` : 'Mandi Rate'}
+          label={kpis.featuredCrop ? t('analyticsPage.cropMandi', { crop: kpis.featuredCrop.cropName }) : t('analyticsPage.mandiRate')}
           value={kpis.featuredCrop ? `₹${kpis.featuredCrop.medianPricePerKg}/kg` : '—'}
-          sub={kpis.featuredCrop ? `₹${kpis.featuredCrop.medianPrice} per quintal` : 'Sync APMCs'}
+          sub={kpis.featuredCrop ? t('analyticsPage.perQuintal', { price: kpis.featuredCrop.medianPrice }) : t('analyticsPage.syncApmcs')}
           gradient="from-terracotta-500 to-terracotta-600"
         />
         <HeroStat
           icon={MapPin}
-          label="Active APMCs"
+          label={t('analyticsPage.activeApmcs')}
           value={kpis.markets}
-          sub="Live Karnataka markets"
+          sub={t('analyticsPage.liveMarkets')}
           gradient="from-gold-400 to-earth-600"
         />
         <HeroStat
           icon={CloudRain}
-          label={`${district} Rain (7d)`}
+          label={t('analyticsPage.rain7dLabel', { district })}
           value={kpis.rain7d}
           sub={kpis.tempRange}
           gradient="from-agri-500 to-agri-700"
@@ -459,14 +462,14 @@ export default function AnalyticsDashboardPage() {
       {/* Clean Pill Tabs */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="inline-flex flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl border border-line shadow-card">
-          {tabs.map((t) => {
-            const Icon = t.icon;
-            const active = activeTab === t.id;
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
             return (
               <button
-                key={t.id}
+                key={tab.id}
                 type="button"
-                onClick={() => switchTab(t.id)}
+                onClick={() => switchTab(tab.id)}
                 className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all ${
                   active
                     ? 'bg-gradient-to-r from-agri-900 to-agri-700 text-ivory shadow-sm'
@@ -474,7 +477,7 @@ export default function AnalyticsDashboardPage() {
                 }`}
               >
                 <Icon className="w-4 h-4" />
-                {t.label}
+                {tab.label}
               </button>
             );
           })}
@@ -492,11 +495,11 @@ export default function AnalyticsDashboardPage() {
           <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card lg:col-span-7 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="font-display text-xl font-semibold text-charcoal">Available Crops (in kg)</h3>
-                <p className="text-xs text-sage-500 mt-0.5">Direct farm stock ready for pickup across Karnataka.</p>
+                <h3 className="font-display text-xl font-semibold text-charcoal">{t('analyticsPage.availableCropsTitle')}</h3>
+                <p className="text-xs text-sage-500 mt-0.5">{t('analyticsPage.availableCropsSub')}</p>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-agri-50 text-agri-800 border border-agri-200 text-[11px] font-bold">
-                Live
+                {t('common.live')}
               </span>
             </div>
 
@@ -516,14 +519,14 @@ export default function AnalyticsDashboardPage() {
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
                       cursor={{ fill: 'rgba(20, 54, 40, 0.05)' }}
-                      formatter={(val) => [`${Number(val).toLocaleString()} kg`, 'Available Stock']}
+                      formatter={(val) => [`${Number(val).toLocaleString()} kg`, t('analyticsPage.availableCropsTitle')]}
                     />
                     <Bar dataKey="totalQuantity" fill="url(#supplyGrad)" radius={[12, 12, 4, 4]} maxBarSize={54} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
                 <div className="h-full flex items-center justify-center text-sm text-sage-400">
-                  No Karnataka listings posted yet.
+                  {t('analyticsPage.noListings')}
                 </div>
               )}
             </div>
@@ -532,8 +535,8 @@ export default function AnalyticsDashboardPage() {
           {/* Donut Chart with Centered Total */}
           <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card lg:col-span-5 flex flex-col justify-between space-y-4">
             <div>
-              <h3 className="font-display text-xl font-semibold text-charcoal">Stock by District</h3>
-              <p className="text-xs text-sage-500 mt-0.5">Where today's produce is coming from.</p>
+              <h3 className="font-display text-xl font-semibold text-charcoal">{t('analyticsPage.stockByDistrict')}</h3>
+              <p className="text-xs text-sage-500 mt-0.5">{t('analyticsPage.stockByDistrictSub')}</p>
             </div>
 
             <div className="relative h-60">
@@ -556,7 +559,7 @@ export default function AnalyticsDashboardPage() {
                   </Pie>
                   <Tooltip
                     contentStyle={TOOLTIP_STYLE}
-                    formatter={(val) => [`${Number(val).toLocaleString()} kg`, 'Stock']}
+                    formatter={(val) => [`${Number(val).toLocaleString()} kg`, t('analyticsPage.totalKg')]}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -564,7 +567,7 @@ export default function AnalyticsDashboardPage() {
                 <span className="font-display text-xl font-bold text-charcoal">
                   {Math.round(kpis.totalKg).toLocaleString()}
                 </span>
-                <span className="text-[11px] font-semibold text-sage-400">total kg</span>
+                <span className="text-[11px] font-semibold text-sage-400">{t('analyticsPage.totalKg')}</span>
               </div>
             </div>
 
@@ -588,8 +591,8 @@ export default function AnalyticsDashboardPage() {
           <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card lg:col-span-7 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="font-display text-xl font-semibold text-charcoal">What Buyers Want Most</h3>
-                <p className="text-xs text-sage-500 mt-0.5">Live searches and enquiries on KrishiBazaar.</p>
+                <h3 className="font-display text-xl font-semibold text-charcoal">{t('analyticsPage.buyersWantTitle')}</h3>
+                <p className="text-xs text-sage-500 mt-0.5">{t('analyticsPage.buyersWantSub')}</p>
               </div>
               <TrendingUp className="w-5 h-5 text-earth-500" />
             </div>
@@ -611,8 +614,8 @@ export default function AnalyticsDashboardPage() {
                   <XAxis dataKey="cropName" tick={{ fontSize: 12, fill: '#424D3F', fontWeight: 600 }} axisLine={false} tickLine={false} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: 'rgba(212, 154, 58, 0.08)' }} />
-                  <Bar dataKey="enquiryCount" name="Enquiries" fill="url(#enqGrad)" radius={[10, 10, 4, 4]} maxBarSize={36} />
-                  <Bar dataKey="searchCount" name="Searches" fill="url(#searchGrad)" radius={[10, 10, 4, 4]} maxBarSize={36} />
+                  <Bar dataKey="enquiryCount" name={t('analyticsPage.enquiries')} fill="url(#enqGrad)" radius={[10, 10, 4, 4]} maxBarSize={36} />
+                  <Bar dataKey="searchCount" name={t('analyticsPage.searches')} fill="url(#searchGrad)" radius={[10, 10, 4, 4]} maxBarSize={36} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -621,8 +624,8 @@ export default function AnalyticsDashboardPage() {
           {/* Seasonal Popularity Meters */}
           <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card lg:col-span-5 space-y-4">
             <div>
-              <h3 className="font-display text-xl font-semibold text-charcoal">Seasonal Popularity</h3>
-              <p className="text-xs text-sage-500 mt-0.5">Typical demand strength this season (estimate).</p>
+              <h3 className="font-display text-xl font-semibold text-charcoal">{t('analyticsPage.seasonalPopTitle')}</h3>
+              <p className="text-xs text-sage-500 mt-0.5">{t('analyticsPage.seasonalPopSub')}</p>
             </div>
 
             <div className="space-y-3.5">
@@ -657,26 +660,26 @@ export default function AnalyticsDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display text-xl font-semibold text-charcoal">
-                    Farm-Gate vs. Live Mandi Comparison
+                    {t('analyticsPage.farmVsMandiTitle')}
                   </h3>
                   <p className="text-xs text-sage-500 mt-0.5">
-                    Real Karnataka crop listings benchmarked against APMC median rates (₹/kg).
+                    {t('analyticsPage.farmVsMandiSub')}
                   </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-agri-50 text-agri-800 border border-agri-200 text-[11px] font-bold">
-                  {insights.farmVsMandi.length} matched
+                  {t('analyticsPage.matched', { count: insights.farmVsMandi.length })}
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-sand/80 text-agri-900 uppercase text-[10px] tracking-wider">
                     <tr>
-                      <th className="px-4 py-2.5 rounded-l-xl">Crop</th>
-                      <th className="px-4 py-2.5">District</th>
-                      <th className="px-4 py-2.5">Farm ₹/kg</th>
-                      <th className="px-4 py-2.5">Mandi ₹/kg</th>
-                      <th className="px-4 py-2.5">Spread</th>
-                      <th className="px-4 py-2.5 rounded-r-xl">Signal</th>
+                      <th className="px-4 py-2.5 rounded-l-xl">{t('analyticsPage.cropCol')}</th>
+                      <th className="px-4 py-2.5">{t('district')}</th>
+                      <th className="px-4 py-2.5">{t('analyticsPage.farmKgCol')}</th>
+                      <th className="px-4 py-2.5">{t('analyticsPage.mandiKgCol')}</th>
+                      <th className="px-4 py-2.5">{t('analyticsPage.spreadCol')}</th>
+                      <th className="px-4 py-2.5 rounded-r-xl">{t('analyticsPage.signalCol')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -724,7 +727,7 @@ export default function AnalyticsDashboardPage() {
           >
             <input
               type="text"
-              placeholder="Search Karnataka crop (e.g. Tomato, Onion, Ragi)..."
+              placeholder={t('analyticsPage.searchCropPlaceholder')}
               value={mandiCommodity}
               onChange={(e) => setMandiCommodity(e.target.value)}
               className="flex-1 bg-cream border border-line rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-medium focus:outline-none focus:border-agri-700"
@@ -735,7 +738,7 @@ export default function AnalyticsDashboardPage() {
               className="bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold px-5 py-2.5 rounded-2xl text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors"
             >
               <RefreshCw className={`w-4 h-4 ${syncingMandi ? 'animate-spin' : ''}`} />
-              Sync Karnataka
+              {t('analyticsPage.syncKarnataka')}
             </button>
             <button
               type="button"
@@ -744,7 +747,7 @@ export default function AnalyticsDashboardPage() {
               className="bg-gradient-to-r from-gold-400 to-earth-500 hover:from-gold-300 hover:to-earth-400 disabled:opacity-50 text-agri-950 font-extrabold px-5 py-2.5 rounded-2xl text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-all"
             >
               <Sprout className={`w-4 h-4 ${syncingCore ? 'animate-spin' : ''}`} />
-              {syncingCore ? 'Syncing...' : 'Refresh Top Crops'}
+              {syncingCore ? t('analyticsPage.syncing') : t('analyticsPage.refreshTopCrops')}
             </button>
           </form>
 
@@ -776,6 +779,13 @@ export default function AnalyticsDashboardPage() {
                   : 50;
               const farmKg = farmAvgByCrop.get(c.cropName.toLowerCase()) ?? null;
               const isReliable = Number(c.sampleCount || 0) >= 3;
+              const relText = c.reliabilityLabel === 'Recent data'
+                ? t('analyticsPage.reliabilityRecent')
+                : c.reliabilityLabel === 'Stale data'
+                ? t('analyticsPage.reliabilityStale')
+                : c.reliabilityLabel === 'Limited data'
+                ? t('analyticsPage.reliabilityLimited')
+                : (isReliable ? t('analyticsPage.reliabilityRecent') : t('analyticsPage.reliabilityLimited'));
 
               return (
                 <div
@@ -804,12 +814,12 @@ export default function AnalyticsDashboardPage() {
                             : 'bg-amber-400'
                         }`}
                       />
-                      {c.reliabilityLabel || (isReliable ? 'Recent data' : 'Limited data')}
+                      {relText}
                     </span>
                   </div>
 
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-sage-400">Mandi Price</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-sage-400">{t('analyticsPage.mandiPriceLabel')}</p>
                     <div className="flex items-baseline gap-1">
                       <span className="font-display text-3xl font-bold text-agri-800 tracking-tight">
                         ₹{c.medianPricePerKg}
@@ -829,7 +839,7 @@ export default function AnalyticsDashboardPage() {
                           : 'bg-earth-50 text-earth-700 border border-earth-200'
                       }`}
                     >
-                      <span>Farm direct</span>
+                      <span>{t('analyticsPage.farmDirect')}</span>
                       <span>₹{farmKg}/kg</span>
                     </div>
                   )}
@@ -844,13 +854,13 @@ export default function AnalyticsDashboardPage() {
                       />
                     </div>
                     <div className="flex justify-between text-[10px] font-bold text-sage-400">
-                      <span>Low ₹{minKg}</span>
-                      <span>High ₹{maxKg}</span>
+                      <span>{t('analyticsPage.lowPrice', { price: minKg })}</span>
+                      <span>{t('analyticsPage.highPrice', { price: maxKg })}</span>
                     </div>
                   </div>
 
                   <p className="text-[11px] text-sage-500 pt-2 border-t border-line truncate">
-                    Top market: <span className="font-bold text-charcoal">{c.latestMarket}</span>
+                    {t('analyticsPage.topMarket')} <span className="font-bold text-charcoal">{c.latestMarket}</span>
                   </p>
                 </div>
               );
@@ -862,7 +872,7 @@ export default function AnalyticsDashboardPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h3 className="font-display text-xl font-semibold text-charcoal">Price Trend</h3>
+                  <h3 className="font-display text-xl font-semibold text-charcoal">{t('analyticsPage.priceTrendTitle')}</h3>
                   <TrendBadge direction={prices.cropSummaries?.[0]?.trendDirection} />
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-agri-50 text-agri-800 border border-agri-200">
                     {prices.priceScope === 'DISTRICT' ? `${prices.district} APMC` : 'Karnataka Median'}
@@ -870,8 +880,8 @@ export default function AnalyticsDashboardPage() {
                 </div>
                 <p className="text-xs text-sage-500">
                   {trends?.singleDateMode
-                    ? 'Same-day observations plotted by recorded IST time (HH:mm) with smoothed EMA trend.'
-                    : 'Unique daily APMC modal price (₹/kg) with smoothed EMA trend curve.'}
+                    ? t('analyticsPage.sameDayTrendSub')
+                    : t('analyticsPage.dailyTrendSub')}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -894,7 +904,7 @@ export default function AnalyticsDashboardPage() {
                   onChange={(e) => handleTrendFilter(e.target.value, trendDays)}
                   className="bg-cream border border-line rounded-2xl px-4 py-2 text-xs font-bold text-charcoal focus:outline-none focus:border-agri-700"
                 >
-                  <option value="">All Karnataka Crops</option>
+                  <option value="">{t('analyticsPage.allKarnatakaCrops')}</option>
                   {(prices.cropSummaries || []).map((c) => (
                     <option key={c.cropName} value={c.cropName}>
                       {c.cropName}
@@ -951,7 +961,7 @@ export default function AnalyticsDashboardPage() {
               ) : (prices?.cropSummaries || []).length > 0 ? (
                 <div className="h-full flex flex-col">
                   <p className="text-[11px] font-semibold text-sage-500 mb-2">
-                    Single-day APMC snapshot ({trends?.points?.[0]?.dateTimeLabel || prices?.cropSummaries?.[0]?.latestDate || 'latest'}) — showing real Min / Modal / Max (₹/kg) across active crops.
+                    {t('analyticsPage.singleDaySnapshot', { date: trends?.points?.[0]?.dateTimeLabel || prices?.cropSummaries?.[0]?.latestDate || '' })}
                   </p>
                   <div className="flex-1 min-h-0">
                     <ResponsiveContainer width="100%" height="100%">
@@ -985,7 +995,7 @@ export default function AnalyticsDashboardPage() {
                 </div>
               ) : (
                 <div className="h-full flex items-center justify-center text-xs text-sage-500">
-                  No matching market price observations available for the selected filters.
+                  {t('analyticsPage.noPriceData')}
                 </div>
               )}
             </div>
@@ -997,26 +1007,26 @@ export default function AnalyticsDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display text-xl font-semibold text-charcoal">
-                    Farm-Gate vs. Live Mandi Comparison
+                    {t('analyticsPage.farmVsMandiTitle')}
                   </h3>
                   <p className="text-xs text-sage-500 mt-0.5">
-                    Real Karnataka crop listings benchmarked against APMC median rates (₹/kg).
+                    {t('analyticsPage.farmVsMandiSub')}
                   </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-agri-50 text-agri-800 border border-agri-200 text-[11px] font-bold">
-                  {insights.farmVsMandi.length} matched
+                  {t('analyticsPage.matched', { count: insights.farmVsMandi.length })}
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-sand/80 text-agri-900 uppercase text-[10px] tracking-wider">
                     <tr>
-                      <th className="px-4 py-2.5 rounded-l-xl">Crop</th>
-                      <th className="px-4 py-2.5">District</th>
-                      <th className="px-4 py-2.5">Farm ₹/kg</th>
-                      <th className="px-4 py-2.5">Mandi ₹/kg</th>
-                      <th className="px-4 py-2.5">Spread</th>
-                      <th className="px-4 py-2.5 rounded-r-xl">Signal</th>
+                      <th className="px-4 py-2.5 rounded-l-xl">{t('analyticsPage.cropCol')}</th>
+                      <th className="px-4 py-2.5">{t('district')}</th>
+                      <th className="px-4 py-2.5">{t('analyticsPage.farmKgCol')}</th>
+                      <th className="px-4 py-2.5">{t('analyticsPage.mandiKgCol')}</th>
+                      <th className="px-4 py-2.5">{t('analyticsPage.spreadCol')}</th>
+                      <th className="px-4 py-2.5 rounded-r-xl">{t('analyticsPage.signalCol')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -1063,13 +1073,13 @@ export default function AnalyticsDashboardPage() {
               <div className="bg-gradient-to-br from-sky-700 via-sky-600 to-teal-600 text-ivory rounded-[2rem] p-6 sm:p-8 shadow-editorial flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                 <div className="space-y-1.5">
                   <span className="inline-flex items-center gap-1.5 bg-white/20 px-3 py-1 rounded-full text-[11px] font-bold">
-                    <Sun className="w-3.5 h-3.5" /> 30-Day Farm Forecast &amp; Extreme Alerts
+                    <Sun className="w-3.5 h-3.5" /> {t('analyticsPage.weatherBadge')}
                   </span>
                   <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
                     {weather.hub}, Karnataka
                   </h2>
                   <p className="text-xs sm:text-sm text-sky-50/90">
-                    Days 1–16: live Open-Meteo meteorological forecast • Days 17–30: seasonal outlook.
+                    {t('analyticsPage.weatherSub')}
                   </p>
                 </div>
 
@@ -1077,22 +1087,22 @@ export default function AnalyticsDashboardPage() {
                   <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-4 py-3 text-center min-w-[92px]">
                     <Thermometer className="w-4 h-4 mx-auto mb-1 text-gold-200" />
                     <p className="text-lg font-black">{weather.avgMaxTempC}°C</p>
-                    <p className="text-[10px] font-semibold text-sky-100">Avg High</p>
+                    <p className="text-[10px] font-semibold text-sky-100">{t('analyticsPage.avgHigh')}</p>
                   </div>
                   <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-4 py-3 text-center min-w-[92px]">
                     <CloudRain className="w-4 h-4 mx-auto mb-1 text-sky-100" />
                     <p className="text-lg font-black">{weather.totalRainfall7dMm}mm</p>
-                    <p className="text-[10px] font-semibold text-sky-100">7-Day Rain</p>
+                    <p className="text-[10px] font-semibold text-sky-100">{t('analyticsPage.rain7d')}</p>
                   </div>
                   <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-4 py-3 text-center min-w-[92px]">
                     <CloudRain className="w-4 h-4 mx-auto mb-1 text-teal-100" />
                     <p className="text-lg font-black">{weather.totalRainfall30dMm ?? weather.totalRainfall7dMm}mm</p>
-                    <p className="text-[10px] font-semibold text-sky-100">30-Day Rain</p>
+                    <p className="text-[10px] font-semibold text-sky-100">{t('analyticsPage.rain30d')}</p>
                   </div>
                   <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-4 py-3 text-center min-w-[92px]">
                     <Droplets className="w-4 h-4 mx-auto mb-1 text-teal-100" />
                     <p className="text-lg font-black">{weather.avgHumidityPct}%</p>
-                    <p className="text-[10px] font-semibold text-sky-100">Humidity</p>
+                    <p className="text-[10px] font-semibold text-sky-100">{t('analyticsPage.humidity')}</p>
                   </div>
                 </div>
               </div>
@@ -1126,10 +1136,10 @@ export default function AnalyticsDashboardPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="font-display text-xl font-semibold text-charcoal">
-                      Temperature &amp; Rainfall Next {weatherRange === '30d' ? '30' : weatherRange === '16d' ? '16' : '7'} Days
+                      {t('analyticsPage.tempRainNextDays', { days: weatherRange === '30d' ? 30 : weatherRange === '16d' ? 16 : 7 })}
                     </h3>
                     <p className="text-xs text-sage-500 mt-0.5">
-                      Sky bars show daily rain (mm) • Terracotta curve shows daytime high (°C).
+                      {t('analyticsPage.tempRainSub')}
                     </p>
                   </div>
                   <div className="inline-flex bg-cream border border-line rounded-xl p-1 gap-1">
@@ -1144,7 +1154,7 @@ export default function AnalyticsDashboardPage() {
                             : 'text-sage-600 hover:text-charcoal'
                         }`}
                       >
-                        {rng === '7d' ? '7 Days' : rng === '16d' ? '16 Days' : '30 Days'}
+                        {rng === '7d' ? t('analyticsPage.days7') : rng === '16d' ? t('analyticsPage.days16') : t('analyticsPage.days30')}
                       </button>
                     ))}
                   </div>
@@ -1177,7 +1187,7 @@ export default function AnalyticsDashboardPage() {
                     <p className="text-xs font-extrabold text-charcoal">{d.day}</p>
                     <p className="text-[10px] font-medium text-sage-400">{d.shortDate}</p>
                     <p className="text-base font-black text-terracotta-500">{d.maxTempC}°</p>
-                    <p className="text-[11px] font-semibold text-sage-400">{d.minTempC}° low</p>
+                    <p className="text-[11px] font-semibold text-sage-400">{t('analyticsPage.lowTemp', { temp: d.minTempC })}</p>
                     <div className="pt-1 border-t border-line text-[10px] font-bold text-sky-700">
                       {d.rainfallMm} mm • {d.humidityPct}%
                     </div>
@@ -1198,7 +1208,7 @@ export default function AnalyticsDashboardPage() {
             </>
           ) : (
             <div className="bg-white rounded-3xl border border-line p-10 text-center text-sm text-sage-500">
-              Weather forecast is temporarily unavailable. Try clicking Refresh.
+              {t('analyticsPage.weatherUnavailable')}
             </div>
           )}
         </div>
@@ -1210,7 +1220,7 @@ export default function AnalyticsDashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-3xl border border-line p-4 shadow-card">
             <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-charcoal">
               <MapPin className="w-4 h-4 text-terracotta-500" />
-              <span>Suggestions for <span className="text-agri-800">{district || 'Karnataka'}, Karnataka</span></span>
+              <span>{t('analyticsPage.suggestionsFor')} <span className="text-agri-800">{district || 'Karnataka'}, Karnataka</span></span>
               {recommendations.agroZone && (
                 <span className="px-2.5 py-0.5 rounded-full bg-agri-50 border border-agri-200 text-agri-900 text-[11px] font-semibold">
                   {recommendations.agroZone}
@@ -1224,11 +1234,17 @@ export default function AnalyticsDashboardPage() {
             </div>
             <div className="flex gap-1.5 bg-sand p-1 rounded-2xl">
               {['', 'Rabi', 'Kharif', 'Zaid (Summer)'].map((s) => {
-                const label = s === '' ? `Auto (${recommendations.seasonContext})` : s.replace(' (Summer)', '');
+                const label = s === ''
+                  ? t('analyticsPage.autoSeason', { season: recommendations.seasonContext })
+                  : s === 'Rabi'
+                  ? t('analyticsPage.rabi')
+                  : s === 'Kharif'
+                  ? t('analyticsPage.kharif')
+                  : t('analyticsPage.zaid');
                 const active = season === s;
                 return (
                   <button
-                    key={label}
+                    key={s || 'auto'}
                     type="button"
                     onClick={() => handleSeasonChange(s)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
@@ -1297,21 +1313,21 @@ export default function AnalyticsDashboardPage() {
               <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card space-y-4">
                 <div>
                   <h3 className="font-display text-xl font-semibold text-charcoal">
-                    Cultivation Cost &amp; Estimated Profit Calculator
+                    {t('analyticsPage.costCalcTitle')}
                   </h3>
                   <p className="text-xs text-sage-500 mt-0.5">
-                    Enter your expected expenses and yield to estimate net profit. Actual profit depends on yield, quality, weather, and future market prices.
+                    {t('analyticsPage.costCalcSub')}
                   </p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
                   {[
-                    { key: 'seed', label: 'Seed (₹)' },
-                    { key: 'fertilizer', label: 'Fertilizer (₹)' },
-                    { key: 'labour', label: 'Labour (₹)' },
-                    { key: 'irrigation', label: 'Irrigation (₹)' },
-                    { key: 'other', label: 'Other (₹)' },
-                    { key: 'expectedYieldKg', label: 'Yield (kg)' },
-                    { key: 'expectedPricePerKg', label: 'Sell ₹/kg' },
+                    { key: 'seed', label: t('analyticsPage.seedCost') },
+                    { key: 'fertilizer', label: t('analyticsPage.fertilizerCost') },
+                    { key: 'labour', label: t('analyticsPage.labourCost') },
+                    { key: 'irrigation', label: t('analyticsPage.irrigationCost') },
+                    { key: 'other', label: t('analyticsPage.otherCost') },
+                    { key: 'expectedYieldKg', label: t('analyticsPage.yieldKg') },
+                    { key: 'expectedPricePerKg', label: t('analyticsPage.sellPriceKg') },
                   ].map((f) => (
                     <div key={f.key}>
                       <label className="block text-[10px] font-bold text-sage-500 uppercase mb-1">
@@ -1329,15 +1345,15 @@ export default function AnalyticsDashboardPage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
                   <div className="rounded-2xl bg-sand/70 border border-line px-4 py-3">
-                    <p className="text-[10px] font-bold uppercase text-sage-500">Total Cultivation Cost</p>
+                    <p className="text-[10px] font-bold uppercase text-sage-500">{t('analyticsPage.totalCost')}</p>
                     <p className="font-display text-xl font-bold text-charcoal">₹{Math.round(totalCost).toLocaleString('en-IN')}</p>
                   </div>
                   <div className="rounded-2xl bg-agri-50 border border-agri-200 px-4 py-3">
-                    <p className="text-[10px] font-bold uppercase text-agri-700">Estimated Revenue</p>
+                    <p className="text-[10px] font-bold uppercase text-agri-700">{t('analyticsPage.estRevenue')}</p>
                     <p className="font-display text-xl font-bold text-agri-900">₹{Math.round(expectedRevenue).toLocaleString('en-IN')}</p>
                   </div>
                   <div className={`rounded-2xl border px-4 py-3 ${estimatedProfit >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
-                    <p className={`text-[10px] font-bold uppercase ${estimatedProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>Estimated Profit</p>
+                    <p className={`text-[10px] font-bold uppercase ${estimatedProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{t('analyticsPage.estProfit')}</p>
                     <p className={`font-display text-xl font-bold ${estimatedProfit >= 0 ? 'text-emerald-900' : 'text-rose-900'}`}>
                       {estimatedProfit >= 0 ? '' : '-'}₹{Math.abs(Math.round(estimatedProfit)).toLocaleString('en-IN')}
                     </p>
@@ -1348,7 +1364,7 @@ export default function AnalyticsDashboardPage() {
           })()}
 
           <p className="text-[11px] text-sage-400 text-center px-4">
-            Insights are informational only. Always check local soil health, water supply, and seed costs before sowing.
+            {t('analyticsPage.advisoryDisclaimer')}
           </p>
         </div>
       )}

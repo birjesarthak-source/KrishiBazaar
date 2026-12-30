@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
 import { REGION_CONFIG } from '../config/regionConfig';
 import { cropService } from '../shared/services/cropService';
@@ -25,6 +26,7 @@ const INITIAL_FILTERS = {
 };
 
 export default function MarketplacePage({ showToast }) {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { isCustomer } = useAuth();
@@ -146,15 +148,17 @@ export default function MarketplacePage({ showToast }) {
         <div className="relative space-y-1.5">
           <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/20 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
-            Direct Farm-Gate Marketplace
+            {t('marketplacePage.badge')}
           </span>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-ivory tracking-tight">
-            Fresh Karnataka Harvests
+            {t('marketplacePage.title')}
           </h1>
           <p className="text-sm text-sage-200">
             {loading
-              ? 'Loading live crop listings...'
-              : `${crops.length} harvest${crops.length === 1 ? '' : 's'} available directly from Karnataka growers`}
+              ? t('marketplacePage.loading')
+              : crops.length === 1
+                ? t('marketplacePage.countSingular', { count: crops.length })
+                : t('marketplacePage.countPlural', { count: crops.length })}
           </p>
         </div>
         <SearchBar
@@ -177,18 +181,18 @@ export default function MarketplacePage({ showToast }) {
       <ErrorMessage message={error} onRetry={fetchCrops} />
 
       {loading ? (
-        <LoadingSpinner label="Searching fresh harvests..." />
+        <LoadingSpinner label={t('marketplacePage.searching')} />
       ) : crops.length === 0 ? (
         <div className="bg-white rounded-2xl border border-line p-14 text-center space-y-3 shadow-card">
           <Sparkles className="w-9 h-9 text-gold-400 mx-auto" />
-          <h3 className="font-display text-xl font-semibold text-charcoal">No harvests match these filters</h3>
-          <p className="text-sm text-sage-500">Try clearing the state, district, or price filters to view more crops.</p>
+          <h3 className="font-display text-xl font-semibold text-charcoal">{t('marketplacePage.emptyTitle')}</h3>
+          <p className="text-sm text-sage-500">{t('marketplacePage.emptyDesc')}</p>
           <button
             type="button"
             onClick={handleReset}
             className="bg-agri-900 hover:bg-agri-800 text-ivory font-semibold px-6 py-2.5 rounded-full text-sm transition-colors"
           >
-            Reset Filters
+            {t('marketplacePage.resetFilters')}
           </button>
         </div>
       ) : (

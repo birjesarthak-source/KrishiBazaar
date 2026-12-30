@@ -21,13 +21,15 @@ public class LanguagePreferenceController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<Map<String, String>>> getLanguage(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getLanguage(
             @AuthenticationPrincipal AuthenticatedUser user
     ) {
-        String lang = prefRepository.findById(user.userId())
-                .map(UserLanguagePreference::getPreferredLanguage)
-                .orElse("en");
-        return ResponseEntity.ok(ApiResponse.ok(Map.of("language", lang)));
+        var found = prefRepository.findById(user.userId());
+        String lang = found.map(UserLanguagePreference::getPreferredLanguage).orElse("en");
+        return ResponseEntity.ok(ApiResponse.ok(Map.of(
+                "language", lang,
+                "configured", found.isPresent()
+        )));
     }
 
     @PutMapping

@@ -1,9 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Heart, ShieldCheck, ArrowUpRight, Sprout } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../services/api';
 
 export default function CropCard({ crop, isFavourite = false, onToggleFavourite, onContact }) {
+  const { t } = useTranslation();
   const primaryImage =
     crop.media?.find((m) => m.mediaType === 'IMAGE' && m.primary) ||
     crop.media?.find((m) => m.mediaType === 'IMAGE');
@@ -27,7 +29,7 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
         {/* Subtle editorial tags */}
         <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
           <span className="bg-ivory/95 backdrop-blur-sm text-agri-900 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
-            {crop.categoryName}
+            {t(`common.categories.${crop.categoryName}`, crop.categoryName)}
           </span>
         </div>
 
@@ -80,7 +82,7 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
                   : 'bg-sand text-sage-600 border border-line'
               }`}
             >
-              {crop.status === 'AVAILABLE' ? 'Live' : crop.status}
+              {crop.status === 'AVAILABLE' ? t('common.live') : t(`common.status.${crop.status}`, crop.status)}
             </span>
           </div>
 
@@ -117,7 +119,7 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
               <span className="text-xs font-medium text-sage-500"> / {crop.unit}</span>
             </div>
             <div className="text-right text-[11px]">
-              <span className="text-sage-400 block leading-none">In stock</span>
+              <span className="text-sage-400 block leading-none">{t('common.inStock')}</span>
               <span className="font-bold text-agri-800">
                 {crop.quantityAvailable} {crop.unit}
               </span>
@@ -139,7 +141,7 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
               onClick={() => (onContact ? onContact(crop) : null)}
               className="shrink-0 inline-flex items-center gap-1 bg-agri-900 hover:bg-terracotta-600 text-ivory text-xs font-semibold px-3.5 py-2 rounded-full transition-colors"
             >
-              View <ArrowUpRight className="w-3.5 h-3.5" />
+              {t('common.view')} <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Sprout, MapPin, Upload, ArrowLeft, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { farmerService } from '../shared/services/farmerService';
 import { cropService } from '../shared/services/cropService';
@@ -8,6 +9,7 @@ import { useGeolocation } from '../shared/hooks/useGeolocation';
 import { useAuth } from '../shared/hooks/useAuth';
 
 export default function AddCropPage({ showToast }) {
+  const { t } = useTranslation();
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
@@ -204,7 +206,7 @@ export default function AddCropPage({ showToast }) {
         onClick={() => navigate(-1)}
         className="text-xs font-semibold text-sage-600 hover:text-agri-900 inline-flex items-center gap-1.5 transition-colors"
       >
-        <ArrowLeft className="w-4 h-4" /> Back
+        <ArrowLeft className="w-4 h-4" /> {t('common.back')}
       </button>
 
       <div className="bg-white rounded-3xl border border-line overflow-hidden shadow-editorial">
@@ -215,16 +217,16 @@ export default function AddCropPage({ showToast }) {
           </div>
           <div className="relative">
             <h1 className="font-display text-2xl font-semibold text-ivory">
-              {isEdit ? 'Edit Crop Listing' : 'Publish New Harvest'}
+              {isEdit ? t('addCropPage.editTitle') : t('addCropPage.createTitle')}
             </h1>
-            <p className="text-xs text-sage-200">Provide harvest, pricing, media, and pickup details</p>
+            <p className="text-xs text-sage-200">{t('addCropPage.subtitle')}</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="p-7 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Crop Name *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.cropNameReq')}</label>
               <input
                 type="text"
                 required
@@ -235,19 +237,19 @@ export default function AddCropPage({ showToast }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Category *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.categoryReq')}</label>
               <select
                 value={form.categoryName}
                 onChange={(e) => setForm({ ...form, categoryName: e.target.value })}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
               >
                 {categories.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{t(`common.categories.${c}`, c)}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Variety</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.variety')}</label>
               <input
                 type="text"
                 placeholder="Nattu Desi"
@@ -260,7 +262,7 @@ export default function AddCropPage({ showToast }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Quantity *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.quantityReq')}</label>
               <input
                 type="number"
                 required
@@ -272,7 +274,7 @@ export default function AddCropPage({ showToast }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Unit *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.unitReq')}</label>
               <select
                 value={form.unit}
                 onChange={(e) => setForm({ ...form, unit: e.target.value })}
@@ -284,7 +286,7 @@ export default function AddCropPage({ showToast }) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Price / Unit (₹) *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.pricePerUnitReq')}</label>
               <input
                 type="number"
                 required
@@ -304,22 +306,22 @@ export default function AddCropPage({ showToast }) {
               <div className="text-xs font-semibold text-agri-900 bg-agri-50 border border-agri-200 rounded-xl px-3.5 py-3 space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    Mandi Benchmark for <span className="font-bold">{priceBounds.cropName}</span>: Min{' '}
-                    <span className="font-bold">₹{priceBounds.min}</span> · Modal{' '}
-                    <span className="font-bold text-agri-800">₹{priceBounds.modal}</span> · Max{' '}
+                    {t('addCropPage.mandiBenchmark')} <span className="font-bold">{priceBounds.cropName}</span>: {t('addCropPage.min')}{' '}
+                    <span className="font-bold">₹{priceBounds.min}</span> · {t('addCropPage.modal')}{' '}
+                    <span className="font-bold text-agri-800">₹{priceBounds.modal}</span> · {t('addCropPage.max')}{' '}
                     <span className="font-bold">₹{priceBounds.max}</span> /{priceBounds.unit}
                   </span>
                 </div>
                 <p className="text-[11px] text-sage-600">
-                  {priceBounds.market} ({priceBounds.priceScope === 'DISTRICT' ? 'District Match' : 'Nearest Karnataka Reference'})
-                  {priceBounds.latestDate ? ` • Date: ${priceBounds.latestDate}` : ''}
+                  {priceBounds.market} ({priceBounds.priceScope === 'DISTRICT' ? t('addCropPage.districtMatch') : t('addCropPage.nearestKarnatakaRef')})
+                  {priceBounds.latestDate ? ` • ${priceBounds.latestDate}` : ''}
                 </p>
               </div>
               {isBelowMin && (
                 <div className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <span>
-                    Your selling price (₹{numericPrice}/{priceBounds.unit}) is below the current mandi minimum price (₹{priceBounds.min}/{priceBounds.unit}). You may earn less than the available market benchmark, but you are free to continue.
+                    {t('addCropPage.belowMinWarning', { price: numericPrice, min: priceBounds.min, unit: priceBounds.unit })}
                   </span>
                 </div>
               )}
@@ -327,7 +329,7 @@ export default function AddCropPage({ showToast }) {
                 <div className="flex items-start gap-2 text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2.5">
                   <ShieldAlert className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                   <span>
-                    Heads up: Your price (₹{numericPrice}/{priceBounds.unit}) is above the mandi maximum (₹{priceBounds.max}/{priceBounds.unit}).
+                    {t('addCropPage.aboveMaxNotice', { price: numericPrice, max: priceBounds.max, unit: priceBounds.unit })}
                   </span>
                 </div>
               )}
@@ -342,9 +344,9 @@ export default function AddCropPage({ showToast }) {
                     <AlertTriangle className="w-5 h-5" />
                   </div>
                   <div className="space-y-1">
-                    <h3 className="text-base font-black text-slate-900">Below Mandi Minimum Price</h3>
+                    <h3 className="text-base font-black text-slate-900">{t('addCropPage.belowMinModalTitle')}</h3>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Your selling price is below the current mandi minimum price. You may earn less than the available market benchmark. Are you sure you want to continue?
+                      {t('addCropPage.belowMinModalDesc')}
                     </p>
                   </div>
                 </div>
@@ -354,7 +356,7 @@ export default function AddCropPage({ showToast }) {
                     onClick={() => setShowBelowMinModal(false)}
                     className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
                   >
-                    Edit Price
+                    {t('addCropPage.editPrice')}
                   </button>
                   <button
                     type="button"
@@ -364,7 +366,7 @@ export default function AddCropPage({ showToast }) {
                     }}
                     className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
                   >
-                    Continue Anyway
+                    {t('addCropPage.continueAnyway')}
                   </button>
                 </div>
               </div>
@@ -373,7 +375,7 @@ export default function AddCropPage({ showToast }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Harvest Date *</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.harvestDateReq')}</label>
               <input
                 type="date"
                 required
@@ -383,7 +385,7 @@ export default function AddCropPage({ showToast }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Expected Availability Date</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.expectedAvailability')}</label>
               <input
                 type="date"
                 value={form.expectedAvailabilityDate}
@@ -394,10 +396,10 @@ export default function AddCropPage({ showToast }) {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Description</label>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.description')}</label>
             <textarea
               rows="3"
-              placeholder="Share crop quality, freshness, grading, and storage details..."
+              placeholder={t('addCropPage.descriptionPlaceholder')}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
@@ -406,20 +408,20 @@ export default function AddCropPage({ showToast }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Pickup Address</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.pickupAddress')}</label>
               <input
                 type="text"
-                placeholder="Leave blank to use registered farm address"
+                placeholder={t('addCropPage.pickupAddressPlaceholder')}
                 value={form.pickupAddress}
                 onChange={(e) => setForm({ ...form, pickupAddress: e.target.value })}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Contact Phone</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.contactPhone')}</label>
               <input
                 type="tel"
-                placeholder="Leave blank to use registered mobile"
+                placeholder={t('addCropPage.contactPhonePlaceholder')}
                 value={form.contactPhone}
                 onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
@@ -429,12 +431,12 @@ export default function AddCropPage({ showToast }) {
 
           {/* Media Section */}
           <div className="bg-cream border border-line rounded-2xl p-4 space-y-3">
-            <div className="text-xs font-bold text-agri-900">Crop Photographs &amp; Video</div>
+            <div className="text-xs font-bold text-agri-900">{t('addCropPage.mediaHeading')}</div>
             {!isEdit && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
                   <Upload className="w-4 h-4 text-agri-700" />
-                  <span>{imageFiles.length ? `${imageFiles.length} image(s) selected` : 'Upload Crop Photos (multiple)'}</span>
+                  <span>{imageFiles.length ? t('addCropPage.imagesSelected', { count: imageFiles.length }) : t('addCropPage.uploadPhotos')}</span>
                   <input
                     type="file"
                     multiple
@@ -445,7 +447,7 @@ export default function AddCropPage({ showToast }) {
                 </label>
                 <label className="cursor-pointer bg-white border border-dashed border-agri-300 hover:border-agri-600 rounded-xl p-3 text-xs font-semibold text-sage-700 flex items-center gap-2 transition-colors">
                   <Upload className="w-4 h-4 text-agri-700" />
-                  <span>{videoFile ? videoFile.name : 'Upload Crop Video (MP4/WEBM)'}</span>
+                  <span>{videoFile ? videoFile.name : t('addCropPage.uploadVideo')}</span>
                   <input
                     type="file"
                     accept=".mp4,.webm,.mov"
@@ -458,14 +460,14 @@ export default function AddCropPage({ showToast }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="text"
-                placeholder="Or paste Image URL (https://...)"
+                placeholder={t('addCropPage.imageUrlPlaceholder')}
                 value={form.imageUrlText}
                 onChange={(e) => setForm({ ...form, imageUrlText: e.target.value })}
                 className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
               />
               <input
                 type="text"
-                placeholder="Or paste Video URL (optional)"
+                placeholder={t('addCropPage.videoUrlPlaceholder')}
                 value={form.videoUrl}
                 onChange={(e) => setForm({ ...form, videoUrl: e.target.value })}
                 className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
@@ -476,21 +478,21 @@ export default function AddCropPage({ showToast }) {
           {/* Farm GPS */}
           <div className="bg-agri-50 border border-agri-200 rounded-2xl p-4 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-agri-900">Crop Location Coordinates (Optional)</span>
+              <span className="text-xs font-bold text-agri-900">{t('addCropPage.gpsHeading')}</span>
               <button
                 type="button"
                 onClick={handleGps}
                 disabled={locating}
                 className="bg-agri-900 hover:bg-agri-800 text-ivory text-xs font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1 transition-colors"
               >
-                <MapPin className="w-3.5 h-3.5 text-gold-300" /> {locating ? 'Locating...' : 'Detect GPS'}
+                <MapPin className="w-3.5 h-3.5 text-gold-300" /> {locating ? t('marketplacePage.locating') : t('addCropPage.detectGps')}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <input
                 type="number"
                 step="any"
-                placeholder="Latitude"
+                placeholder={t('auth.latitudePlaceholder')}
                 value={form.latitude}
                 onChange={(e) => setForm({ ...form, latitude: e.target.value })}
                 className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
@@ -498,7 +500,7 @@ export default function AddCropPage({ showToast }) {
               <input
                 type="number"
                 step="any"
-                placeholder="Longitude"
+                placeholder={t('auth.longitudePlaceholder')}
                 value={form.longitude}
                 onChange={(e) => setForm({ ...form, longitude: e.target.value })}
                 className="bg-white border border-line rounded-xl px-3 py-2 text-xs"
@@ -511,7 +513,7 @@ export default function AddCropPage({ showToast }) {
             disabled={submitting || isAboveMax}
             className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-editorial text-sm transition-colors"
           >
-            {submitting ? 'Saving...' : isEdit ? 'Update Crop Listing' : 'Publish Crop Listing'}
+            {submitting ? t('addCropPage.saving') : isEdit ? t('addCropPage.updateBtn') : t('addCropPage.publishBtn')}
           </button>
         </form>
       </div>

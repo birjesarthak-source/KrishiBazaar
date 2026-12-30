@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ShoppingBag, Mail, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
@@ -15,6 +16,7 @@ import EmailOtpVerification from './EmailOtpVerification';
 import LanguageToggle from '../components/LanguageToggle';
 
 export default function CustomerRegisterPage({ showToast }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { saveSession } = useAuth();
 
@@ -141,8 +143,8 @@ export default function CustomerRegisterPage({ showToast }) {
         onResend={handleResendOtp}
         onBack={() => setStep('FORM')}
         isSuccess={step === 'SUCCESS'}
-        successTitle="Email Verified!"
-        successSubtitle="Your customer account is ready. Redirecting to your dashboard..."
+        successTitle={t('auth.emailVerified')}
+        successSubtitle={t('auth.settingUpSession')}
       />
     );
   }
@@ -156,9 +158,9 @@ export default function CustomerRegisterPage({ showToast }) {
               <ShoppingBag className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-2xl font-black text-slate-900">Customer Registration</h2>
+              <h2 className="text-2xl font-black text-slate-900">{t('auth.customerRegTitle')}</h2>
               <p className="text-xs text-slate-500">
-                Buy fresh produce directly from farmers with Email OTP verification
+                {t('auth.customerRegSubtitle')}
               </p>
             </div>
           </div>
@@ -169,7 +171,7 @@ export default function CustomerRegisterPage({ showToast }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Full Name *
+                {t('auth.fullNameReq')}
               </label>
               <input
                 type="text"
@@ -182,12 +184,12 @@ export default function CustomerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Mobile Number (Optional)
+                {t('auth.mobileOptional')}
               </label>
               <input
                 type="tel"
                 maxLength={10}
-                placeholder="10-digit number"
+                placeholder={t('auth.mobilePlaceholder')}
                 value={form.mobileNumber}
                 onChange={(e) =>
                   setForm({
@@ -201,7 +203,7 @@ export default function CustomerRegisterPage({ showToast }) {
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Email Address (OTP Verified) *
+                {t('auth.emailOtpReq')}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -218,7 +220,7 @@ export default function CustomerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Password *
+                {t('auth.passwordReq')}
               </label>
               <input
                 type="password"
@@ -232,7 +234,7 @@ export default function CustomerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Confirm Password *
+                {t('auth.confirmPasswordReq')}
               </label>
               <input
                 type="password"
@@ -247,7 +249,7 @@ export default function CustomerRegisterPage({ showToast }) {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-              Delivery / Pickup Coordination Address *
+              {t('auth.deliveryAddressReq')}
             </label>
             <input
               type="text"
@@ -261,7 +263,7 @@ export default function CustomerRegisterPage({ showToast }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                State *
+                {t('auth.stateReq')}
               </label>
               <input
                 type="text"
@@ -274,7 +276,7 @@ export default function CustomerRegisterPage({ showToast }) {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                District *
+                {t('auth.districtReq')}
               </label>
               <input
                 type="text"
@@ -294,18 +296,18 @@ export default function CustomerRegisterPage({ showToast }) {
             {submitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Sending Verification Code...
+                {t('auth.sendingVerificationCode')}
               </>
             ) : (
-              'Continue & Verify Email'
+              t('auth.continueVerifyEmail')
             )}
           </button>
         </form>
 
         <div className="text-center text-xs text-slate-500">
-          Already registered?{' '}
+          {t('auth.alreadyRegistered')}{' '}
           <Link to="/login" className="font-bold text-agri-700 hover:underline">
-            Login here
+            {t('auth.loginHere')}
           </Link>
         </div>
       </div>

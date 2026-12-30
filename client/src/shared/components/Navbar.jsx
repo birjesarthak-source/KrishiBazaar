@@ -78,7 +78,7 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
 
         {/* Right Controls */}
         <div className="flex items-center gap-2">
-          <LanguageToggle className="hidden md:inline-flex" />
+          <LanguageToggle className="hidden sm:inline-flex" />
           <button
             type="button"
             onClick={onToggleVoice}
@@ -106,15 +106,15 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
                   {user.fullName}
                 </div>
                 <div className="text-[9px] font-bold text-sage-600 uppercase tracking-wider">
-                  {user.role}
+                  {user.role === 'FARMER' ? t('common.farmer') : user.role === 'CUSTOMER' ? t('common.customer') : t('common.adminRole')}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
                 className="p-1.5 rounded-full text-sage-500 hover:text-terracotta-600 hover:bg-terracotta-50 transition-colors"
-                title="Sign out"
-                aria-label="Sign out"
+                title={t('signOut')}
+                aria-label={t('signOut')}
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -126,13 +126,13 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
                 to="/login"
                 className="px-4 py-2 rounded-full text-[13px] font-semibold text-charcoal hover:bg-sand transition-colors"
               >
-                Sign in
+                {t('signIn')}
               </Link>
               <Link
                 to="/register/farmer"
                 className="px-4 py-2 rounded-full bg-agri-900 hover:bg-agri-800 text-ivory text-[13px] font-semibold shadow-sm transition-colors"
               >
-                Join KrishiBazaar
+                {t('joinKrishiBazaar')}
               </Link>
             </div>
           )}
@@ -152,13 +152,13 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
       {mobileOpen && (
         <div className="lg:hidden border-t border-line bg-ivory px-4 py-4 space-y-1.5 shadow-editorial">
           <Link to="/" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-charcoal hover:bg-sand">
-            Home
+            {t('home')}
           </Link>
           <Link to="/marketplace" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-charcoal hover:bg-sand">
-            Marketplace
+            {t('marketplace')}
           </Link>
           <Link to="/analytics" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-charcoal hover:bg-sand">
-            Market Insights
+            {t('marketInsights')}
           </Link>
           {isFarmer && (
             <>
@@ -175,12 +175,12 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
           </div>
           {isCustomer && (
             <Link to="/customer/dashboard" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-agri-900 bg-agri-100">
-              My Orders & Saved
+              {t('myOrders')}
             </Link>
           )}
           {isAdmin && (
             <Link to="/admin/dashboard" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-agri-900 bg-agri-100">
-              Admin Verify
+              {t('admin')}
             </Link>
           )}
           {isAuthenticated ? (
@@ -191,7 +191,9 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-charcoal truncate">{user.fullName}</div>
-                  <div className="text-[10px] font-semibold text-sage-600 uppercase tracking-wider">{user.role}</div>
+                  <div className="text-[10px] font-semibold text-sage-600 uppercase tracking-wider">
+                    {user.role === 'FARMER' ? t('common.farmer') : user.role === 'CUSTOMER' ? t('common.customer') : t('common.adminRole')}
+                  </div>
                 </div>
               </div>
               <button
@@ -199,19 +201,19 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
                 onClick={handleLogout}
                 className="px-3 py-1.5 rounded-full bg-terracotta-50 border border-terracotta-200 text-terracotta-700 text-xs font-semibold inline-flex items-center gap-1 shrink-0"
               >
-                <LogOut className="w-3.5 h-3.5" /> Sign out
+                <LogOut className="w-3.5 h-3.5" /> {t('signOut')}
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2 pt-3 mt-2 border-t border-line">
               <Link to="/login" onClick={() => setMobileOpen(false)} className="text-center py-2.5 rounded-full border border-line bg-white text-xs font-semibold text-charcoal">
-                Sign in
+                {t('signIn')}
               </Link>
               <Link to="/register/farmer" onClick={() => setMobileOpen(false)} className="text-center py-2.5 rounded-full bg-agri-900 text-ivory text-xs font-semibold">
-                Register Farmer
+                {t('auth.registerAsFarmer')}
               </Link>
               <Link to="/register/customer" onClick={() => setMobileOpen(false)} className="col-span-2 text-center py-2.5 rounded-full bg-terracotta-500 text-ivory text-xs font-semibold">
-                Register as Buyer
+                {t('auth.registerAsBuyer')}
               </Link>
             </div>
           )}

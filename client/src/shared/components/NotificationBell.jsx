@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, Check } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { negotiationService } from '../services/negotiationService';
 
 export default function NotificationBell() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [items, setItems] = useState([]);
@@ -42,8 +44,8 @@ export default function NotificationBell() {
           if (!open) loadNotifications();
         }}
         className="relative p-2 rounded-full bg-white border border-line text-charcoal hover:bg-sand transition-colors"
-        title="Notifications"
-        aria-label="Notifications"
+        title={t('notifications.title')}
+        aria-label={t('notifications.title')}
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
@@ -56,13 +58,13 @@ export default function NotificationBell() {
       {open && (
         <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl border border-line shadow-editorial z-50 overflow-hidden">
           <div className="px-4 py-3 border-b border-line flex items-center justify-between">
-            <span className="text-xs font-extrabold text-charcoal">Notifications</span>
-            <span className="text-[11px] font-semibold text-sage-500">{unreadCount} unread</span>
+            <span className="text-xs font-extrabold text-charcoal">{t('notifications.title')}</span>
+            <span className="text-[11px] font-semibold text-sage-500">{t('notifications.unread', { count: unreadCount })}</span>
           </div>
           <div className="max-h-72 overflow-y-auto divide-y divide-line">
             {items.length === 0 ? (
               <div className="px-4 py-6 text-center text-xs text-sage-500">
-                No notifications yet.
+                {t('notifications.empty')}
               </div>
             ) : (
               items.map((n) => (
@@ -77,7 +79,7 @@ export default function NotificationBell() {
                         type="button"
                         onClick={() => handleMarkRead(n.id)}
                         className="text-agri-700 hover:text-agri-900 shrink-0"
-                        title="Mark as read"
+                        title={t('notifications.markRead')}
                       >
                         <Check className="w-3.5 h-3.5" />
                       </button>

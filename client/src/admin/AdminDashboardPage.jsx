@@ -135,7 +135,7 @@ export default function AdminDashboardPage({ showToast }) {
     }
   };
 
-  if (loading) return <LoadingSpinner label="Loading Admin Verification Dashboard..." />;
+  if (loading) return <LoadingSpinner label={t('adminDash.loading')} />;
   if (error) {
     return (
       <div className="max-w-5xl mx-auto p-6">
@@ -149,13 +149,13 @@ export default function AdminDashboardPage({ showToast }) {
       <div className="bg-agri-900 text-ivory rounded-3xl p-6 sm:p-8 shadow-editorial flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300">
-            <ShieldCheck className="w-4 h-4" /> Admin Verification
+            <ShieldCheck className="w-4 h-4" /> {t('adminDash.badge')}
           </span>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold mt-1">
-            {section === 'RTC' ? t('adminRtcQueue') : 'Farmer Account Verification'}
+            {section === 'RTC' ? t('adminRtcQueue') : t('adminDash.farmerQueueTitle')}
           </h1>
           <p className="text-xs text-sage-200 mt-1">
-            Inspect uploaded RTC documents alongside OCR vs farmer-confirmed fields, or verify farmer accounts.
+            {t('adminDash.subtitle')}
           </p>
         </div>
 
@@ -168,7 +168,7 @@ export default function AdminDashboardPage({ showToast }) {
             }`}
           >
             <FileCheck2 className="w-3.5 h-3.5 inline mr-1.5" />
-            RTC Applications ({rtcData.counts?.total || 0})
+            {t('adminDash.rtcTab', { count: rtcData.counts?.total || 0 })}
           </button>
           <button
             type="button"
@@ -177,7 +177,7 @@ export default function AdminDashboardPage({ showToast }) {
               section === 'FARMERS' ? 'bg-gold-300 text-agri-950' : 'text-ivory hover:bg-white/10'
             }`}
           >
-            Farmer Accounts ({counts.total})
+            {t('adminDash.farmersTab', { count: counts.total })}
           </button>
         </div>
       </div>
@@ -187,10 +187,10 @@ export default function AdminDashboardPage({ showToast }) {
           {/* Summary KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Total RTC Applications', val: rtcData.counts?.total || 0, cls: 'text-charcoal' },
-              { label: 'Pending Review', val: rtcData.counts?.pending || 0, cls: 'text-amber-700' },
-              { label: 'Approved', val: rtcData.counts?.approved || 0, cls: 'text-emerald-700' },
-              { label: 'Rejected', val: rtcData.counts?.rejected || 0, cls: 'text-rose-700' },
+              { label: t('adminDash.totalApps'), val: rtcData.counts?.total || 0, cls: 'text-charcoal' },
+              { label: t('adminDash.pendingReview'), val: rtcData.counts?.pending || 0, cls: 'text-amber-700' },
+              { label: t('approved'), val: rtcData.counts?.approved || 0, cls: 'text-emerald-700' },
+              { label: t('rejected'), val: rtcData.counts?.rejected || 0, cls: 'text-rose-700' },
             ].map((k) => (
               <div key={k.label} className="bg-white rounded-2xl border border-line p-4 shadow-card">
                 <p className="text-[10px] font-bold uppercase text-sage-500">{k.label}</p>
@@ -212,7 +212,7 @@ export default function AdminDashboardPage({ showToast }) {
                     : 'bg-white text-sage-700 border-line hover:bg-sand'
                 }`}
               >
-                {s}
+                {t(`common.status.${s}`, s)}
               </button>
             ))}
           </div>
@@ -222,19 +222,19 @@ export default function AdminDashboardPage({ showToast }) {
             <table className="w-full text-xs text-left">
               <thead className="bg-sand/80 text-[10px] uppercase text-agri-900">
                 <tr>
-                  <th className="px-4 py-3">Farmer</th>
-                  <th className="px-4 py-3">Location</th>
-                  <th className="px-4 py-3">Survey / Hissa</th>
-                  <th className="px-4 py-3">Submitted</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                  <th className="px-4 py-3">{t('adminDash.farmerCol')}</th>
+                  <th className="px-4 py-3">{t('adminDash.locationCol')}</th>
+                  <th className="px-4 py-3">{t('adminDash.surveyHissaCol')}</th>
+                  <th className="px-4 py-3">{t('adminDash.submittedCol')}</th>
+                  <th className="px-4 py-3">{t('adminDash.statusCol')}</th>
+                  <th className="px-4 py-3 text-right">{t('adminDash.actionCol')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {(rtcData.applications || []).length === 0 ? (
                   <tr>
                     <td colSpan="6" className="px-4 py-8 text-center text-sage-500">
-                      No RTC applications match this filter.
+                      {t('adminDash.noApps')}
                     </td>
                   </tr>
                 ) : (
@@ -259,7 +259,7 @@ export default function AdminDashboardPage({ showToast }) {
                           : app.status === 'REJECTED' ? 'bg-rose-100 text-rose-800'
                           : 'bg-amber-100 text-amber-800'
                         }`}>
-                          {app.status}
+                          {t(`common.status.${app.status}`, app.status)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -282,10 +282,10 @@ export default function AdminDashboardPage({ showToast }) {
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             {[
-              { key: 'ALL', label: `All (${counts.total})` },
-              { key: 'PENDING', label: `Pending (${counts.pending})` },
-              { key: 'VERIFIED', label: `Verified (${counts.verified})` },
-              { key: 'REJECTED', label: `Rejected (${counts.rejected})` },
+              { key: 'ALL', label: `${t('common.status.ALL')} (${counts.total})` },
+              { key: 'PENDING', label: `${t('common.status.PENDING')} (${counts.pending})` },
+              { key: 'VERIFIED', label: `${t('common.status.VERIFIED')} (${counts.verified})` },
+              { key: 'REJECTED', label: `${t('common.status.REJECTED')} (${counts.rejected})` },
             ].map((tab) => (
               <button
                 key={tab.key}
@@ -305,7 +305,7 @@ export default function AdminDashboardPage({ showToast }) {
           <div className="space-y-3">
             {filtered.length === 0 ? (
               <div className="bg-white rounded-2xl border border-line p-8 text-center text-sm text-sage-500">
-                No farmers in this category.
+                {t('adminDash.noFarmers')}
               </div>
             ) : (
               filtered.map((f) => {
@@ -328,7 +328,7 @@ export default function AdminDashboardPage({ showToast }) {
                                 : 'bg-earth-100 text-earth-700 border border-earth-200'
                           }`}
                         >
-                          {f.verificationStatus}
+                          {t(`common.status.${f.verificationStatus}`, f.verificationStatus)}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-4 text-xs text-sage-600">
@@ -348,7 +348,7 @@ export default function AdminDashboardPage({ showToast }) {
                         onClick={() => handleAction(f.id, 'VERIFY')}
                         className="bg-agri-900 hover:bg-agri-800 disabled:bg-sage-200 disabled:text-sage-500 text-ivory text-xs font-semibold px-4 py-2 rounded-full inline-flex items-center gap-1 transition-colors"
                       >
-                        <Check className="w-3.5 h-3.5" /> Verify
+                        <Check className="w-3.5 h-3.5" /> {t('adminDash.verify')}
                       </button>
                       <button
                         type="button"
@@ -356,7 +356,7 @@ export default function AdminDashboardPage({ showToast }) {
                         onClick={() => handleAction(f.id, 'REJECT')}
                         className="bg-terracotta-50 hover:bg-terracotta-100 disabled:opacity-40 text-terracotta-700 border border-terracotta-200 text-xs font-semibold px-4 py-2 rounded-full inline-flex items-center gap-1 transition-colors"
                       >
-                        <X className="w-3.5 h-3.5" /> Reject
+                        <X className="w-3.5 h-3.5" /> {t('adminDash.reject')}
                       </button>
                     </div>
                   </div>
@@ -379,9 +379,9 @@ export default function AdminDashboardPage({ showToast }) {
               <div className="flex items-center justify-between border-b border-line pb-3">
                 <div>
                   <h2 className="font-display text-xl font-bold text-charcoal">
-                    RTC Inspection — {selectedRtc.farmerName} (v{selectedRtc.versionNo})
+                    {t('adminDash.inspectionTitle', { name: selectedRtc.farmerName, version: selectedRtc.versionNo })}
                   </h2>
-                  <p className="text-xs text-sage-500">Status: {selectedRtc.status}</p>
+                  <p className="text-xs text-sage-500">{t('adminDash.statusCol')}: {t(`common.status.${selectedRtc.status}`, selectedRtc.status)}</p>
                 </div>
                 <button
                   type="button"
@@ -396,7 +396,7 @@ export default function AdminDashboardPage({ showToast }) {
                 {/* LEFT: Original Document Preview + Zoom + Download */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase text-sage-600">Original RTC Document</span>
+                    <span className="text-xs font-bold uppercase text-sage-600">{t('adminDash.originalDoc')}</span>
                     <div className="flex items-center gap-2">
                       {!isPdf && (
                         <>
@@ -442,7 +442,7 @@ export default function AdminDashboardPage({ showToast }) {
                     <table className="w-full text-xs">
                       <thead className="bg-sand/80 text-[10px] uppercase text-agri-900">
                         <tr>
-                          <th className="px-3 py-2 text-left">Field</th>
+                          <th className="px-3 py-2 text-left">{t('adminDash.fieldCol')}</th>
                           <th className="px-3 py-2 text-left">{t('ocrExtracted')}</th>
                           <th className="px-3 py-2 text-left">{t('farmerConfirmed')}</th>
                         </tr>
@@ -469,12 +469,12 @@ export default function AdminDashboardPage({ showToast }) {
                       className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-medium"
                     >
                       {REJECTION_REASONS.map((r) => (
-                        <option key={r} value={r}>{r}</option>
+                        <option key={r} value={r}>{t(`adminDash.reasons.${r}`, r)}</option>
                       ))}
                     </select>
                     <textarea
                       rows={2}
-                      placeholder="Additional admin comments..."
+                      placeholder={t('adminDash.commentsPlaceholder')}
                       value={adminComment}
                       onChange={(e) => setAdminComment(e.target.value)}
                       className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs"

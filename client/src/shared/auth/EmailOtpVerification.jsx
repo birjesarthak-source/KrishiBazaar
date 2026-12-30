@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   MailCheck,
   ShieldCheck,
@@ -25,9 +26,10 @@ export default function EmailOtpVerification({
   onResend,
   onBack,
   isSuccess = false,
-  successTitle = 'Email Verified!',
-  successSubtitle = 'Redirecting you to your KrishiBazaar dashboard...',
+  successTitle,
+  successSubtitle,
 }) {
+  const { t } = useTranslation();
   const [digits, setDigits] = useState(Array(OTP_LENGTH).fill(''));
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
@@ -194,12 +196,12 @@ export default function EmailOtpVerification({
             <CheckCircle2 className="w-11 h-11" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-2xl font-black text-slate-900">{successTitle}</h2>
-            <p className="text-sm text-slate-600">{successSubtitle}</p>
+            <h2 className="text-2xl font-black text-slate-900">{successTitle || t('auth.emailVerified')}</h2>
+            <p className="text-sm text-slate-600">{successSubtitle || t('auth.settingUpSession')}</p>
           </div>
           <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-full">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            Setting up your session...
+            {t('auth.settingUpSession')}
           </div>
         </div>
       </div>
@@ -217,7 +219,7 @@ export default function EmailOtpVerification({
             className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-agri-700 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Change email address
+            {t('auth.changeEmail')}
           </button>
         )}
 
@@ -225,9 +227,9 @@ export default function EmailOtpVerification({
           <div className="w-14 h-14 rounded-2xl bg-agri-100 text-agri-700 flex items-center justify-center mx-auto shadow-sm">
             <MailCheck className="w-7 h-7" />
           </div>
-          <h2 className="text-2xl font-black text-slate-900">Verify your email</h2>
+          <h2 className="text-2xl font-black text-slate-900">{t('auth.verifyEmailTitle')}</h2>
           <p className="text-sm text-slate-600 leading-relaxed">
-            We've sent a 6-digit verification code to your email address.
+            {t('auth.verifyEmailSubtitle')}
           </p>
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-agri-50 border border-agri-200 text-xs font-extrabold text-agri-800">
             <ShieldCheck className="w-3.5 h-3.5" />
@@ -296,17 +298,17 @@ export default function EmailOtpVerification({
             {verifying ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Verifying...
+                {t('auth.verifying')}
               </>
             ) : (
-              'Verify Email'
+              t('auth.verifyEmailBtn')
             )}
           </button>
         </form>
 
         <div className="text-center space-y-2 pt-2 border-t border-slate-100">
           <p className="text-xs text-slate-500">
-            Didn't receive the code?{' '}
+            {t('auth.didntReceiveCode')}{' '}
             <button
               type="button"
               onClick={handleResendClick}
@@ -314,13 +316,13 @@ export default function EmailOtpVerification({
               className="font-extrabold text-agri-700 hover:text-agri-800 disabled:text-slate-400 disabled:cursor-not-allowed inline-flex items-center gap-1 transition-colors"
             >
               <RefreshCw className={`w-3 h-3 ${resending ? 'animate-spin' : ''}`} />
-              {resending ? 'Sending...' : 'Resend OTP'}
+              {resending ? t('auth.sendingCode') : t('auth.resendOtp')}
             </button>
           </p>
 
           {secondsLeft > 0 && (
             <p className="text-[11px] font-semibold text-slate-400">
-              You can request a new code in{' '}
+              {t('auth.requestNewIn')}{' '}
               <span className="text-agri-700 font-bold tabular-nums">{secondsLeft}s</span>
             </p>
           )}

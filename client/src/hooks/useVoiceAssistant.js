@@ -77,10 +77,16 @@ export function useVoiceAssistant() {
     };
   }, [languageCode, neuralTtsAvailable]);
 
-  // Cleanup recognition & TTS on unmount
+  // Cleanup recognition & TTS on unmount + sync with UI language toggle
   useEffect(() => {
     isMountedRef.current = true;
+    const onUiLangChange = (e) => {
+      const voiceLang = e.detail?.voiceLang;
+      if (voiceLang) setLanguageCode(voiceLang);
+    };
+    window.addEventListener('kb-language-change', onUiLangChange);
     return () => {
+      window.removeEventListener('kb-language-change', onUiLangChange);
       isMountedRef.current = false;
       recognitionRef.current?.abort();
       recognitionRef.current = null;

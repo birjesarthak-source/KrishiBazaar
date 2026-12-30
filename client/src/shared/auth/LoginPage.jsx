@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowRight, KeyRound, Sprout, ShoppingBag, ShieldCheck, Mail, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
@@ -16,6 +17,7 @@ import {
 import EmailOtpVerification from './EmailOtpVerification';
 
 export default function LoginPage({ showToast }) {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const initialRoleHint = searchParams.get('role') || 'FARMER';
 
@@ -151,8 +153,8 @@ export default function LoginPage({ showToast }) {
         onResend={handleResendLoginOtp}
         onBack={() => setOtpStep('EMAIL')}
         isSuccess={otpStep === 'SUCCESS'}
-        successTitle="Signed In!"
-        successSubtitle="Your email has been verified. Redirecting to your dashboard..."
+        successTitle={t('auth.signedInTitle')}
+        successSubtitle={t('auth.settingUpSession')}
       />
     );
   }
@@ -178,12 +180,12 @@ export default function LoginPage({ showToast }) {
             )}
           </div>
           <h2 className="font-display text-3xl font-semibold text-charcoal pt-1">
-            {authMode === 'FORGOT' ? 'Reset Password' : 'Welcome back'}
+            {authMode === 'FORGOT' ? t('auth.resetPassword') : t('auth.welcomeBack')}
           </h2>
           <p className="text-xs text-sage-600">
             {authMode === 'FORGOT'
-              ? 'Enter your registered mobile number to set a new password'
-              : `Sign in with Email OTP or password (${initialRoleHint === 'CUSTOMER' ? 'Buyer' : 'Farmer & Buyer'} access)`}
+              ? t('auth.resetSubtitle')
+              : t('auth.loginSubtitle', { role: initialRoleHint === 'CUSTOMER' ? t('auth.buyerAccess') : t('auth.farmerBuyerAccess') })}
           </p>
         </div>
 
@@ -198,7 +200,7 @@ export default function LoginPage({ showToast }) {
                   : 'text-sage-700 hover:text-charcoal'
               }`}
             >
-              Password Login
+              {t('auth.passwordLogin')}
             </button>
             <button
               type="button"
@@ -212,7 +214,7 @@ export default function LoginPage({ showToast }) {
                   : 'text-sage-700 hover:text-charcoal'
               }`}
             >
-              <Mail className="w-3.5 h-3.5" /> Email OTP
+              <Mail className="w-3.5 h-3.5" /> {t('auth.emailOtp')}
             </button>
           </div>
         )}
@@ -221,7 +223,7 @@ export default function LoginPage({ showToast }) {
           <form onSubmit={handlePasswordLogin} className="space-y-4">
             <div>
               <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                Mobile Number or Email
+                {t('auth.mobileOrEmail')}
               </label>
               <input
                 type="text"
@@ -235,19 +237,19 @@ export default function LoginPage({ showToast }) {
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[10px] font-bold text-sage-600 uppercase tracking-wider">Password</label>
+                <label className="text-[10px] font-bold text-sage-600 uppercase tracking-wider">{t('auth.password')}</label>
                 <button
                   type="button"
                   onClick={() => setAuthMode('FORGOT')}
                   className="text-xs font-semibold text-terracotta-600 hover:underline"
                 >
-                  Forgot password?
+                  {t('auth.forgotPassword')}
                 </button>
               </div>
               <input
                 type="password"
                 required
-                placeholder="Enter password"
+                placeholder={t('auth.enterPassword')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
@@ -259,7 +261,7 @@ export default function LoginPage({ showToast }) {
               disabled={loading}
               className="w-full bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory font-semibold py-3.5 rounded-full shadow-sm text-sm flex items-center justify-center gap-2 transition-colors"
             >
-              {loading ? 'Signing In...' : 'Sign in'} <ArrowRight className="w-4 h-4" />
+              {loading ? t('auth.signingIn') : t('signIn')} <ArrowRight className="w-4 h-4" />
             </button>
           </form>
         )}
@@ -268,7 +270,7 @@ export default function LoginPage({ showToast }) {
           <form onSubmit={handleSendLoginOtp} className="space-y-4">
             <div>
               <label className="block text-[10px] font-bold text-sage-600 uppercase tracking-wider mb-1">
-                Registered Email Address
+                {t('auth.registeredEmail')}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-sage-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -291,11 +293,11 @@ export default function LoginPage({ showToast }) {
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Sending Code...
+                  {t('auth.sendingCode')}
                 </>
               ) : (
                 <>
-                  Send 6-Digit Email OTP <ArrowRight className="w-4 h-4" />
+                  {t('auth.sendLoginOtp')} <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
@@ -307,7 +309,7 @@ export default function LoginPage({ showToast }) {
             <input
               type="text"
               required
-              placeholder="Registered mobile number"
+              placeholder={t('auth.mobilePlaceholder')}
               value={resetMobile}
               onChange={(e) => setResetMobile(e.target.value)}
               className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
@@ -315,7 +317,7 @@ export default function LoginPage({ showToast }) {
             <input
               type="password"
               required
-              placeholder="New password"
+              placeholder={t('auth.newPassword')}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
@@ -323,7 +325,7 @@ export default function LoginPage({ showToast }) {
             <input
               type="password"
               required
-              placeholder="Confirm new password"
+              placeholder={t('auth.confirmNewPassword')}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="w-full bg-cream border border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-agri-700"
@@ -333,14 +335,14 @@ export default function LoginPage({ showToast }) {
               disabled={loading}
               className="w-full bg-agri-900 hover:bg-agri-800 text-ivory font-semibold py-3.5 rounded-full text-sm transition-colors"
             >
-              {loading ? 'Updating...' : 'Reset Password'}
+              {loading ? t('auth.updating') : t('auth.resetPassword')}
             </button>
             <button
               type="button"
               onClick={() => setAuthMode('PASSWORD')}
               className="w-full text-xs font-semibold text-sage-600 hover:text-charcoal"
             >
-              Back to Sign in
+              {t('auth.backToSignIn')}
             </button>
           </form>
         )}
@@ -348,7 +350,7 @@ export default function LoginPage({ showToast }) {
         {authMode !== 'FORGOT' && (
           <div className="pt-3 border-t border-line space-y-2.5">
             <div className="text-[10px] font-bold text-sage-400 uppercase tracking-[0.14em] text-center">
-              Try Demo Accounts
+              {t('auth.tryDemoAccounts')}
             </div>
             <div className="grid grid-cols-3 gap-2">
               <button
@@ -356,34 +358,34 @@ export default function LoginPage({ showToast }) {
                 onClick={() => fillDemoAccount('FARMER')}
                 className="bg-agri-50 hover:bg-agri-100 text-agri-900 border border-agri-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
               >
-                <Sprout className="w-3.5 h-3.5 text-agri-700" /> Farmer
+                <Sprout className="w-3.5 h-3.5 text-agri-700" /> {t('common.farmer')}
               </button>
               <button
                 type="button"
                 onClick={() => fillDemoAccount('CUSTOMER')}
                 className="bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-700 border border-terracotta-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
               >
-                <ShoppingBag className="w-3.5 h-3.5 text-terracotta-500" /> Buyer
+                <ShoppingBag className="w-3.5 h-3.5 text-terracotta-500" /> {t('common.customer')}
               </button>
               <button
                 type="button"
                 onClick={() => fillDemoAccount('ADMIN')}
                 className="bg-earth-50 hover:bg-earth-100 text-earth-700 border border-earth-200 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-earth-600" /> Admin
+                <ShieldCheck className="w-3.5 h-3.5 text-earth-600" /> {t('common.adminRole')}
               </button>
             </div>
           </div>
         )}
 
         <div className="text-center text-xs text-sage-500 pt-3 border-t border-line">
-          New to KrishiBazaar?{' '}
+          {t('auth.newToKrishi')}{' '}
           <Link to="/register/farmer" className="font-semibold text-agri-800 hover:underline">
-            Register as Farmer
+            {t('auth.registerAsFarmer')}
           </Link>{' '}
-          or{' '}
+          /{' '}
           <Link to="/register/customer" className="font-semibold text-terracotta-600 hover:underline">
-            Register as Buyer
+            {t('auth.registerAsBuyer')}
           </Link>
         </div>
       </div>

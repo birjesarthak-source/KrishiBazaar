@@ -153,7 +153,7 @@ export default function RtcVerificationPage({ showToast }) {
       <div className="bg-gradient-to-br from-agri-950 via-agri-900 to-agri-700 text-ivory rounded-3xl p-6 sm:p-8 shadow-editorial flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gold-300">
-            <FileCheck2 className="w-4 h-4" /> Karnataka Pahani / RTC
+            <FileCheck2 className="w-4 h-4" /> {t('rtcPage.badge')}
           </span>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold mt-1">
             {t('rtcTitle')}
@@ -170,7 +170,7 @@ export default function RtcVerificationPage({ showToast }) {
                 : 'bg-gold-300 text-agri-950'
             }`}
           >
-            {latest.status} (v{latest.versionNo})
+            {t(`common.status.${latest.status}`, latest.status)} (v{latest.versionNo})
           </span>
         )}
       </div>
@@ -179,7 +179,7 @@ export default function RtcVerificationPage({ showToast }) {
       <div className="bg-agri-50 border border-agri-200 rounded-2xl p-4 text-xs sm:text-sm text-agri-950 space-y-1.5">
         <p className="font-bold">{t('rtcInstructions')}</p>
         <p className="text-sage-700 text-xs">
-          English: Keep RTC flat in daylight, all 4 corners visible, no blur. | ಕನ್ನಡ: ಪಹಣಿ ದಾಖಲೆಯನ್ನು ಬೆಳಕಿನಲ್ಲಿ ನಾಲ್ಕು ಮೂಲೆ ಕಾಣುವಂತೆ ಸ್ಪಷ್ಟವಾಗಿ ಫೋಟೋ ತೆಗೆಯಿರಿ.
+          {t('rtcPage.instructionsSub')}
         </p>
       </div>
 
@@ -191,7 +191,7 @@ export default function RtcVerificationPage({ showToast }) {
             <div className="space-y-1">
               <h2 className="font-bold text-base text-rose-900">{t('rejectionNoticeTitle')}</h2>
               <p className="text-xs sm:text-sm font-semibold text-rose-800">
-                Reason: {latest.rejectionReason || latest.adminComments}
+                {t('rtcPage.reasonLabel', { reason: latest.rejectionReason || latest.adminComments })}
               </p>
               {latest.adminComments && latest.adminComments !== latest.rejectionReason && (
                 <p className="text-xs text-rose-700">{latest.adminComments}</p>
@@ -220,7 +220,7 @@ export default function RtcVerificationPage({ showToast }) {
                 <Clock className="w-5 h-5 text-amber-600" />
               )}
               <h2 className="font-display text-xl font-semibold text-charcoal">
-                Application v{latest.versionNo} — {latest.status}
+                {t('rtcPage.appVersion', { version: latest.versionNo, status: t(`common.status.${latest.status}`, latest.status) })}
               </h2>
             </div>
             <a
@@ -229,7 +229,7 @@ export default function RtcVerificationPage({ showToast }) {
               rel="noreferrer"
               className="text-xs font-bold text-agri-800 hover:underline inline-flex items-center gap-1"
             >
-              <Eye className="w-4 h-4" /> View Uploaded Document
+              <Eye className="w-4 h-4" /> {t('rtcPage.viewUploadedDoc')}
             </a>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
@@ -259,11 +259,11 @@ export default function RtcVerificationPage({ showToast }) {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="font-display text-xl font-semibold text-charcoal">{t('uploadRtc')}</h2>
-              <p className="text-xs text-sage-500">JPG, JPEG, PNG or PDF • Max 5 MB</p>
+              <p className="text-xs text-sage-500">{t('rtcPage.formatsLimit')}</p>
             </div>
             <label className="cursor-pointer bg-agri-900 hover:bg-agri-800 text-ivory text-xs font-bold px-5 py-3 rounded-xl inline-flex items-center gap-2 self-start">
               <Upload className="w-4 h-4" />
-              {selectedFile ? 'Replace / Retake Document' : t('uploadRtc')}
+              {selectedFile ? t('rtcPage.replaceDoc') : t('uploadRtc')}
               <input
                 type="file"
                 accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
@@ -306,7 +306,7 @@ export default function RtcVerificationPage({ showToast }) {
                       type="text"
                       value={fields[key]}
                       onChange={(e) => setFields((prev) => ({ ...prev, [key]: e.target.value }))}
-                      placeholder="Not detected — enter manually"
+                      placeholder={t('rtcPage.manualPlaceholder')}
                       className="w-full bg-cream border border-line rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-agri-700"
                     />
                   </div>
@@ -316,7 +316,7 @@ export default function RtcVerificationPage({ showToast }) {
               {stagedDoc.ocrRawText && (
                 <details className="bg-slate-50 border border-line rounded-xl p-3 text-xs">
                   <summary className="font-bold text-sage-700 cursor-pointer">
-                    Original Unedited OCR Text (retained for Admin review)
+                    {t('rtcPage.rawOcrSummary')}
                   </summary>
                   <pre className="whitespace-pre-wrap text-[11px] text-slate-600 mt-2 max-h-40 overflow-y-auto">
                     {stagedDoc.ocrRawText}
@@ -345,18 +345,18 @@ export default function RtcVerificationPage({ showToast }) {
             <table className="w-full text-xs text-left">
               <thead className="bg-sand/70 text-[10px] uppercase text-agri-900">
                 <tr>
-                  <th className="px-3 py-2 rounded-l-lg">Version</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Actor</th>
-                  <th className="px-3 py-2">Comments</th>
-                  <th className="px-3 py-2 rounded-r-lg">Date</th>
+                  <th className="px-3 py-2 rounded-l-lg">{t('rtcPage.versionCol')}</th>
+                  <th className="px-3 py-2">{t('adminDash.statusCol')}</th>
+                  <th className="px-3 py-2">{t('rtcPage.actorCol')}</th>
+                  <th className="px-3 py-2">{t('adminComments')}</th>
+                  <th className="px-3 py-2 rounded-r-lg">{t('rtcPage.dateCol')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {history.map((h) => (
                   <tr key={h.id}>
                     <td className="px-3 py-2.5 font-bold">v{h.versionNo}</td>
-                    <td className="px-3 py-2.5 font-bold">{h.status}</td>
+                    <td className="px-3 py-2.5 font-bold">{t(`common.status.${h.status}`, h.status)}</td>
                     <td className="px-3 py-2.5 text-sage-600">{h.actorRole}</td>
                     <td className="px-3 py-2.5 text-sage-700">{h.comments || '—'}</td>
                     <td className="px-3 py-2.5 text-sage-500">

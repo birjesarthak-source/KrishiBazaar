@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -41,26 +42,24 @@ const FARMER_STORIES = [
     name: 'Basavaraj Gowda',
     region: 'Malur, Kolar',
     crop: 'Desi Tomato & Groundnut',
-    quote:
-      'Checking live APMC prices alongside direct buyer enquiries helps me price my harvest fairly before it even leaves the farm gate.',
+    quoteKey: 'homePage.story1Quote',
   },
   {
     name: 'Lakshmi Devi',
     region: 'Nanjangud, Mysuru',
     crop: 'Banana & Turmeric',
-    quote:
-      'The Kannada voice assistant makes it simple to check daily mandi rates hands-free while sorting crates in the morning.',
+    quoteKey: 'homePage.story2Quote',
   },
   {
     name: 'Shivanand Patil',
     region: 'Gokak, Belagavi',
     crop: 'Onion & Sugarcane',
-    quote:
-      'Buyers see my exact district, harvest date, and cultivation style up front — no guesswork, just honest calls and pickups.',
+    quoteKey: 'homePage.story3Quote',
   },
 ];
 
 export default function HomePage({ onOpenVoice }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [stats, setStats] = useState({
@@ -98,16 +97,17 @@ export default function HomePage({ onOpenVoice }) {
             <div className="relative z-10 lg:col-span-6 space-y-6">
               <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300 bg-white/10 border border-white/20 px-3.5 py-1.5 rounded-full backdrop-blur-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
-                {REGION_CONFIG.phaseLabel}
+                {t('common.phaseLabel')}
               </div>
 
               <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] font-semibold text-ivory tracking-[-0.025em] leading-[1.06]">
-                From Indian soil,{' '}
-                <span className="text-gold-300 italic">directly</span> to your table.
+                {t('homePage.heroTitlePrefix')}{' '}
+                <span className="text-gold-300 italic">{t('homePage.heroTitleHighlight')}</span>{' '}
+                {t('homePage.heroTitleSuffix')}
               </h1>
 
               <p className="text-base sm:text-[17px] text-sage-200 leading-relaxed max-w-xl">
-                KrishiBazaar pairs Karnataka growers directly with buyers — transparent farm-gate pricing, live APMC market intelligence, local weather forecasts, and English, Hindi &amp; Kannada voice guidance.
+                {t('homePage.heroDesc')}
               </p>
 
               <SearchBar
@@ -118,7 +118,7 @@ export default function HomePage({ onOpenVoice }) {
               />
 
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="text-sage-300 font-medium mr-1">Popular:</span>
+                <span className="text-sage-300 font-medium mr-1">{t('homePage.popular')}</span>
                 {['Tomato', 'Ragi', 'Red Onion', 'Byadgi Red Chilli', 'Mango'].map((term) => (
                   <button
                     key={term}
@@ -126,7 +126,7 @@ export default function HomePage({ onOpenVoice }) {
                     onClick={() => handleSearch(term)}
                     className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-ivory/90 font-medium transition-colors"
                   >
-                    {term}
+                    {t(`homePage.popularTerms.${term}`, term)}
                   </button>
                 ))}
               </div>
@@ -136,13 +136,13 @@ export default function HomePage({ onOpenVoice }) {
                   to="/marketplace"
                   className="inline-flex items-center gap-2 bg-terracotta-500 hover:bg-terracotta-600 text-ivory font-semibold px-6 py-3 rounded-full text-sm shadow-md transition-all"
                 >
-                  <ShoppingBag className="w-4 h-4" /> Shop Direct Harvests
+                  <ShoppingBag className="w-4 h-4" /> {t('homePage.shopDirect')}
                 </Link>
                 <Link
                   to="/register/farmer"
                   className="inline-flex items-center gap-2 bg-ivory hover:bg-sand text-agri-900 font-semibold px-6 py-3 rounded-full text-sm transition-all"
                 >
-                  <Sprout className="w-4 h-4 text-terracotta-600" /> Sell as a Farmer
+                  <Sprout className="w-4 h-4 text-terracotta-600" /> {t('homePage.sellAsFarmer')}
                 </Link>
               </div>
 
@@ -152,21 +152,21 @@ export default function HomePage({ onOpenVoice }) {
                   <div className="font-display text-2xl font-bold text-gold-300 leading-none">
                     {stats.registeredFarmers}
                   </div>
-                  <div className="text-[11px] font-medium text-sage-200 mt-1">Verified Growers</div>
+                  <div className="text-[11px] font-medium text-sage-200 mt-1">{t('homePage.verifiedGrowers')}</div>
                 </div>
                 <div className="w-px h-7 bg-white/20 hidden sm:block" />
                 <div>
                   <div className="font-display text-2xl font-bold text-ivory leading-none">
                     {stats.availableCrops}
                   </div>
-                  <div className="text-[11px] font-medium text-sage-200 mt-1">Live Crop Lots</div>
+                  <div className="text-[11px] font-medium text-sage-200 mt-1">{t('homePage.liveCropLots')}</div>
                 </div>
                 <div className="w-px h-7 bg-white/20 hidden sm:block" />
                 <div>
                   <div className="font-display text-2xl font-bold text-ivory leading-none">
                     31
                   </div>
-                  <div className="text-[11px] font-medium text-sage-200 mt-1">Karnataka Districts</div>
+                  <div className="text-[11px] font-medium text-sage-200 mt-1">{t('homePage.karnatakaDistricts')}</div>
                 </div>
               </div>
             </div>
@@ -185,10 +185,10 @@ export default function HomePage({ onOpenVoice }) {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-terracotta-600">
-                        Live Intelligence
+                        {t('homePage.liveIntelligence')}
                       </p>
                       <p className="text-sm font-bold text-charcoal mt-0.5">
-                        41 Karnataka APMCs &amp; 7-Day Weather
+                        {t('homePage.apmcWeatherCard')}
                       </p>
                     </div>
                     <Link
@@ -212,17 +212,17 @@ export default function HomePage({ onOpenVoice }) {
           <div className="flex items-end justify-between gap-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-terracotta-600">
-                Browse by Harvest
+                {t('homePage.browseByHarvest')}
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-charcoal mt-1">
-                Popular Categories
+                {t('homePage.popularCategories')}
               </h2>
             </div>
             <Link
               to="/marketplace"
               className="text-sm font-semibold text-agri-800 hover:text-terracotta-600 inline-flex items-center gap-1 transition-colors"
             >
-              All produce <ArrowRight className="w-4 h-4" />
+              {t('homePage.allProduce')} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
 
@@ -243,7 +243,7 @@ export default function HomePage({ onOpenVoice }) {
                 </div>
                 <div className="p-3 text-center">
                   <span className="text-sm font-semibold text-charcoal group-hover:text-agri-700 transition-colors">
-                    {cat.name}
+                    {t(`common.categories.${cat.name}`, cat.name)}
                   </span>
                 </div>
               </Link>
@@ -257,17 +257,17 @@ export default function HomePage({ onOpenVoice }) {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-terracotta-600">
-              Handpicked Daily
+              {t('homePage.handpickedDaily')}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-charcoal mt-1">
-              Featured Farm Listings
+              {t('homePage.featuredListings')}
             </h2>
           </div>
           <Link
             to="/marketplace"
             className="text-sm font-semibold text-agri-800 hover:text-terracotta-600 inline-flex items-center gap-1 transition-colors"
           >
-            Explore marketplace <ArrowRight className="w-4 h-4" />
+            {t('homePage.exploreMarketplace')} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
@@ -284,10 +284,10 @@ export default function HomePage({ onOpenVoice }) {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="max-w-xl">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-terracotta-600">
-                How It Works
+                {t('homePage.howItWorksEyebrow')}
               </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-charcoal mt-1 leading-tight">
-                Three honest steps from farm gate to kitchen.
+                {t('homePage.howItWorksTitle')}
               </h2>
             </div>
             <button
@@ -296,7 +296,7 @@ export default function HomePage({ onOpenVoice }) {
               className="self-start md:self-auto inline-flex items-center gap-2 text-xs font-semibold text-agri-900 bg-white border border-line hover:border-agri-300 px-4 py-2.5 rounded-full shadow-sm transition-colors"
             >
               <Mic className="w-3.5 h-3.5 text-terracotta-500" />
-              Try in English, हिंदी, or ಕನ್ನಡ
+              {t('homePage.tryVoiceLanguages')}
             </button>
           </div>
 
@@ -305,20 +305,20 @@ export default function HomePage({ onOpenVoice }) {
               {
                 num: '01',
                 icon: Sprout,
-                title: 'Growers list fresh harvests',
-                desc: 'Farmers upload photos, videos, harvest dates, quantities, and set their own price — with full control over farm location privacy.',
+                title: t('homePage.step1Title'),
+                desc: t('homePage.step1Desc'),
               },
               {
                 num: '02',
                 icon: ShoppingBag,
-                title: 'Buyers connect directly',
-                desc: 'Discover crops by district, organic status, or distance. Call, message on WhatsApp, send an enquiry, or place a pickup order.',
+                title: t('homePage.step2Title'),
+                desc: t('homePage.step2Desc'),
               },
               {
                 num: '03',
                 icon: BarChart3,
-                title: 'Live data guides every season',
-                desc: 'Real Karnataka APMC mandi prices, 7-day district weather, and agro-climatic advisories help plan what and when to harvest.',
+                title: t('homePage.step3Title'),
+                desc: t('homePage.step3Desc'),
               },
             ].map((step) => {
               const Icon = step.icon;
@@ -361,27 +361,27 @@ export default function HomePage({ onOpenVoice }) {
           <div className="lg:col-span-7 space-y-8">
             <div className="space-y-3">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-terracotta-600">
-                Direct Agricultural Trade
+                {t('homePage.directTradeEyebrow')}
               </p>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-charcoal leading-tight">
-                Better margins for farmers. Fresher food for families.
+                {t('homePage.directTradeTitle')}
               </h2>
               <p className="text-sm sm:text-base text-sage-600 leading-relaxed">
-                By removing layers of commission agents, both sides see the real price, real harvest date, and real origin behind every sack of grain or crate of tomatoes.
+                {t('homePage.directTradeDesc')}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-agri-800 bg-agri-50 px-3 py-1 rounded-full">
-                  <Sprout className="w-3.5 h-3.5" /> For Farmers
+                  <Sprout className="w-3.5 h-3.5" /> {t('homePage.forFarmers')}
                 </span>
                 <ul className="space-y-2.5 text-sm text-charcoal">
                   {[
-                    'Keep 100% of your quoted farm-gate price',
-                    'Track live Karnataka APMC benchmarks',
-                    'District-specific crop & weather advice',
-                    'Manage KYC & location visibility privately',
+                    t('homePage.farmerBullet1'),
+                    t('homePage.farmerBullet2'),
+                    t('homePage.farmerBullet3'),
+                    t('homePage.farmerBullet4'),
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
                       <Check className="w-4 h-4 text-agri-600 shrink-0 mt-0.5" />
@@ -393,14 +393,14 @@ export default function HomePage({ onOpenVoice }) {
 
               <div className="bg-white rounded-2xl border border-line p-6 shadow-card space-y-4">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-terracotta-700 bg-terracotta-50 px-3 py-1 rounded-full">
-                  <ShoppingBag className="w-3.5 h-3.5" /> For Buyers
+                  <ShoppingBag className="w-3.5 h-3.5" /> {t('homePage.forBuyers')}
                 </span>
                 <ul className="space-y-2.5 text-sm text-charcoal">
                   {[
-                    'Direct farm-fresh harvests & organic options',
-                    'Compare farm rates vs daily mandi medians',
-                    'Filter nearby farms with GPS distance',
-                    'Save favourites & track pickup orders',
+                    t('homePage.buyerBullet1'),
+                    t('homePage.buyerBullet2'),
+                    t('homePage.buyerBullet3'),
+                    t('homePage.buyerBullet4'),
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
                       <Check className="w-4 h-4 text-terracotta-500 shrink-0 mt-0.5" />
@@ -420,17 +420,17 @@ export default function HomePage({ onOpenVoice }) {
           <div className="flex items-end justify-between gap-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-terracotta-600">
-                Fresh Arrivals
+                {t('homePage.freshArrivals')}
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-charcoal mt-1">
-                Recently Listed Harvests
+                {t('homePage.recentlyListed')}
               </h2>
             </div>
             <Link
               to="/marketplace?sortBy=recent"
               className="text-sm font-semibold text-agri-800 hover:text-terracotta-600 inline-flex items-center gap-1"
             >
-              See newest <ArrowRight className="w-4 h-4" />
+              {t('homePage.seeNewest')} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
 
@@ -447,10 +447,10 @@ export default function HomePage({ onOpenVoice }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="max-w-xl">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-terracotta-600">
-              Community Voices
+              {t('homePage.communityVoices')}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-charcoal mt-1">
-              Built alongside growers across Karnataka.
+              {t('homePage.communityTitle')}
             </h2>
           </div>
 
@@ -463,7 +463,7 @@ export default function HomePage({ onOpenVoice }) {
                 <div className="space-y-3">
                   <Quote className="w-6 h-6 text-gold-400" />
                   <blockquote className="text-sm text-charcoal leading-relaxed">
-                    "{story.quote}"
+                    "{t(story.quoteKey)}"
                   </blockquote>
                 </div>
                 <figcaption className="pt-4 border-t border-line flex items-center justify-between gap-2">
@@ -489,18 +489,18 @@ export default function HomePage({ onOpenVoice }) {
           {[
             {
               icon: Eye,
-              title: 'Transparent Market Data',
-              desc: 'Official AGMARKNET mandi rates cleaned for outliers and separated clearly from demo baselines.',
+              title: t('homePage.pillar1Title'),
+              desc: t('homePage.pillar1Desc'),
             },
             {
               icon: Scale,
-              title: 'Zero Hidden Commission',
-              desc: 'Direct farm-to-buyer contact and pickup coordination — quoted prices stay between you and the grower.',
+              title: t('homePage.pillar2Title'),
+              desc: t('homePage.pillar2Desc'),
             },
             {
               icon: Lock,
-              title: 'Privacy by Default',
-              desc: 'Farmers choose whether to share exact pickup coordinates or only district-level area publicly.',
+              title: t('homePage.pillar3Title'),
+              desc: t('homePage.pillar3Desc'),
             },
           ].map((pillar) => {
             const Icon = pillar.icon;
@@ -522,13 +522,13 @@ export default function HomePage({ onOpenVoice }) {
           <div className="bg-grid-pattern absolute inset-0 opacity-40 pointer-events-none" />
           <div className="relative space-y-2.5 max-w-xl">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-gold-300">
-              <ShieldCheck className="w-4 h-4" /> Multilingual Voice &amp; Insights
+              <ShieldCheck className="w-4 h-4" /> {t('homePage.voiceCtaBadge')}
             </span>
             <h3 className="font-display text-2xl sm:text-3xl font-semibold leading-tight">
-              Ask today's tomato price in English, Hindi, or Kannada.
+              {t('homePage.voiceCtaTitle')}
             </h3>
             <p className="text-sm text-sage-200 leading-relaxed">
-              Navigate listings, compare mandi benchmarks, or check 7-day Karnataka district weather hands-free.
+              {t('homePage.voiceCtaDesc')}
             </p>
           </div>
           <div className="relative flex flex-wrap gap-3 shrink-0">
@@ -537,13 +537,13 @@ export default function HomePage({ onOpenVoice }) {
               onClick={onOpenVoice}
               className="inline-flex items-center gap-2 bg-terracotta-500 hover:bg-terracotta-600 text-ivory font-semibold px-6 py-3 rounded-full text-sm shadow-lg transition-colors"
             >
-              <Mic className="w-4 h-4" /> Open Voice Assistant
+              <Mic className="w-4 h-4" /> {t('homePage.openVoiceAssistant')}
             </button>
             <Link
               to="/analytics"
               className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/20 text-ivory font-semibold px-6 py-3 rounded-full text-sm transition-colors"
             >
-              <BarChart3 className="w-4 h-4 text-gold-300" /> View Insights
+              <BarChart3 className="w-4 h-4 text-gold-300" /> {t('homePage.viewInsights')}
             </Link>
           </div>
         </div>
