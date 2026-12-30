@@ -592,42 +592,8 @@ export default function AnalyticsDashboardPage() {
             </div>
           </div>
 
-          {/* Buyer Demand */}
-          <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card lg:col-span-7 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="font-display text-xl font-semibold text-charcoal">{t('analyticsPage.buyersWantTitle')}</h3>
-                <p className="text-xs text-sage-500 mt-0.5">{t('analyticsPage.buyersWantSub')}</p>
-              </div>
-              <TrendingUp className="w-5 h-5 text-earth-500" />
-            </div>
-
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={(demand?.actualDemand || []).map((d) => ({ ...d, cropLabel: localizeCropName(d.cropName, lang) }))} barGap={8}>
-                  <defs>
-                    <linearGradient id="enqGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#D49A3A" />
-                      <stop offset="100%" stopColor="#EED49B" />
-                    </linearGradient>
-                    <linearGradient id="searchGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#C45D3E" />
-                      <stop offset="100%" stopColor="#EEC3AA" />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
-                  <XAxis dataKey="cropLabel" tick={{ fontSize: 12, fill: '#424D3F', fontWeight: 600 }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: 'rgba(212, 154, 58, 0.08)' }} />
-                  <Bar dataKey="enquiryCount" name={t('analyticsPage.enquiries')} fill="url(#enqGrad)" radius={[10, 10, 4, 4]} maxBarSize={36} />
-                  <Bar dataKey="searchCount" name={t('analyticsPage.searches')} fill="url(#searchGrad)" radius={[10, 10, 4, 4]} maxBarSize={36} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
           {/* Seasonal Popularity Meters */}
-          <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card lg:col-span-5 space-y-4">
+          <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card lg:col-span-12 space-y-4">
             <div>
               <h3 className="font-display text-xl font-semibold text-charcoal">{t('analyticsPage.seasonalPopTitle')}</h3>
               <p className="text-xs text-sage-500 mt-0.5">{t('analyticsPage.seasonalPopSub')}</p>
@@ -659,67 +625,6 @@ export default function AnalyticsDashboardPage() {
             </div>
           </div>
 
-          {/* Live Farm-Gate vs. Mandi Comparison */}
-          {(insights?.farmVsMandi || []).length > 0 && (
-            <div className="lg:col-span-12 bg-white rounded-[1.75rem] border border-line p-6 shadow-card space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-xl font-semibold text-charcoal">
-                    {t('analyticsPage.farmVsMandiTitle')}
-                  </h3>
-                  <p className="text-xs text-sage-500 mt-0.5">
-                    {t('analyticsPage.farmVsMandiSub')}
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-agri-50 text-agri-800 border border-agri-200 text-[11px] font-bold">
-                  {t('analyticsPage.matched', { count: insights.farmVsMandi.length })}
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-sand/80 text-agri-900 uppercase text-[10px] tracking-wider">
-                    <tr>
-                      <th className="px-4 py-2.5 rounded-l-xl">{t('analyticsPage.cropCol')}</th>
-                      <th className="px-4 py-2.5">{t('district')}</th>
-                      <th className="px-4 py-2.5">{t('analyticsPage.farmKgCol')}</th>
-                      <th className="px-4 py-2.5">{t('analyticsPage.mandiKgCol')}</th>
-                      <th className="px-4 py-2.5">{t('analyticsPage.spreadCol')}</th>
-                      <th className="px-4 py-2.5 rounded-r-xl">{t('analyticsPage.signalCol')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {insights.farmVsMandi.map((row, idx) => {
-                      const spread = Number(row.spreadPct || 0);
-                      return (
-                        <tr key={`${row.cropName}-${row.district}-${idx}`} className="hover:bg-cream/80 transition-colors">
-                          <td className="px-4 py-3 font-bold text-charcoal">{localizeCropName(row.cropName, lang)}</td>
-                          <td className="px-4 py-3 text-sage-600">{localizeDistrict(row.district, lang)}</td>
-                          <td className="px-4 py-3 font-bold text-agri-900">₹{row.farmPricePerKg}</td>
-                          <td className="px-4 py-3 text-charcoal">₹{row.mandiMedianPerKg}</td>
-                          <td className={`px-4 py-3 font-bold ${spread < 0 ? 'text-agri-700' : 'text-terracotta-600'}`}>
-                            {spread > 0 ? '+' : ''}{row.spreadPct}%
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                                spread < -5
-                                  ? 'bg-agri-50 text-agri-900 border-agri-200'
-                                  : spread > 10
-                                  ? 'bg-terracotta-50 text-terracotta-700 border-terracotta-200'
-                                  : 'bg-gold-50 text-gold-700 border-gold-200'
-                              }`}
-                            >
-                              {localizeSignal(row.signal, lang)}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -1009,67 +914,6 @@ export default function AnalyticsDashboardPage() {
             </div>
           </div>
 
-          {/* Live Farm-Gate vs. Mandi Comparison */}
-          {(insights?.farmVsMandi || []).length > 0 && (
-            <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-xl font-semibold text-charcoal">
-                    {t('analyticsPage.farmVsMandiTitle')}
-                  </h3>
-                  <p className="text-xs text-sage-500 mt-0.5">
-                    {t('analyticsPage.farmVsMandiSub')}
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-agri-50 text-agri-800 border border-agri-200 text-[11px] font-bold">
-                  {t('analyticsPage.matched', { count: insights.farmVsMandi.length })}
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-sand/80 text-agri-900 uppercase text-[10px] tracking-wider">
-                    <tr>
-                      <th className="px-4 py-2.5 rounded-l-xl">{t('analyticsPage.cropCol')}</th>
-                      <th className="px-4 py-2.5">{t('district')}</th>
-                      <th className="px-4 py-2.5">{t('analyticsPage.farmKgCol')}</th>
-                      <th className="px-4 py-2.5">{t('analyticsPage.mandiKgCol')}</th>
-                      <th className="px-4 py-2.5">{t('analyticsPage.spreadCol')}</th>
-                      <th className="px-4 py-2.5 rounded-r-xl">{t('analyticsPage.signalCol')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {insights.farmVsMandi.map((row, idx) => {
-                      const spread = Number(row.spreadPct || 0);
-                      return (
-                        <tr key={`${row.cropName}-${row.district}-${idx}`} className="hover:bg-cream/80 transition-colors">
-                          <td className="px-4 py-3 font-bold text-charcoal">{localizeCropName(row.cropName, lang)}</td>
-                          <td className="px-4 py-3 text-sage-600">{localizeDistrict(row.district, lang)}</td>
-                          <td className="px-4 py-3 font-bold text-agri-900">₹{row.farmPricePerKg}</td>
-                          <td className="px-4 py-3 text-charcoal">₹{row.mandiMedianPerKg}</td>
-                          <td className={`px-4 py-3 font-bold ${spread < 0 ? 'text-agri-700' : 'text-terracotta-600'}`}>
-                            {spread > 0 ? '+' : ''}{row.spreadPct}%
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                                spread < -5
-                                  ? 'bg-agri-50 text-agri-900 border-agri-200'
-                                  : spread > 10
-                                  ? 'bg-terracotta-50 text-terracotta-700 border-terracotta-200'
-                                  : 'bg-gold-50 text-gold-700 border-gold-200'
-                              }`}
-                            >
-                              {localizeSignal(row.signal, lang)}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -1305,71 +1149,6 @@ export default function AnalyticsDashboardPage() {
               );
             })}
           </div>
-
-          {/* Interactive Cultivation Cost & Estimated Profit Calculator */}
-          {(() => {
-            const totalCost =
-              (Number(costCalc.seed) || 0) +
-              (Number(costCalc.fertilizer) || 0) +
-              (Number(costCalc.labour) || 0) +
-              (Number(costCalc.irrigation) || 0) +
-              (Number(costCalc.other) || 0);
-            const expectedRevenue =
-              (Number(costCalc.expectedYieldKg) || 0) * (Number(costCalc.expectedPricePerKg) || 0);
-            const estimatedProfit = expectedRevenue - totalCost;
-            return (
-              <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card space-y-4">
-                <div>
-                  <h3 className="font-display text-xl font-semibold text-charcoal">
-                    {t('analyticsPage.costCalcTitle')}
-                  </h3>
-                  <p className="text-xs text-sage-500 mt-0.5">
-                    {t('analyticsPage.costCalcSub')}
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-                  {[
-                    { key: 'seed', label: t('analyticsPage.seedCost') },
-                    { key: 'fertilizer', label: t('analyticsPage.fertilizerCost') },
-                    { key: 'labour', label: t('analyticsPage.labourCost') },
-                    { key: 'irrigation', label: t('analyticsPage.irrigationCost') },
-                    { key: 'other', label: t('analyticsPage.otherCost') },
-                    { key: 'expectedYieldKg', label: t('analyticsPage.yieldKg') },
-                    { key: 'expectedPricePerKg', label: t('analyticsPage.sellPriceKg') },
-                  ].map((f) => (
-                    <div key={f.key}>
-                      <label className="block text-[10px] font-bold text-sage-500 uppercase mb-1">
-                        {f.label}
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={costCalc[f.key]}
-                        onChange={(e) => setCostCalc((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                        className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-bold text-charcoal focus:outline-none focus:border-agri-700"
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                  <div className="rounded-2xl bg-sand/70 border border-line px-4 py-3">
-                    <p className="text-[10px] font-bold uppercase text-sage-500">{t('analyticsPage.totalCost')}</p>
-                    <p className="font-display text-xl font-bold text-charcoal">₹{Math.round(totalCost).toLocaleString('en-IN')}</p>
-                  </div>
-                  <div className="rounded-2xl bg-agri-50 border border-agri-200 px-4 py-3">
-                    <p className="text-[10px] font-bold uppercase text-agri-700">{t('analyticsPage.estRevenue')}</p>
-                    <p className="font-display text-xl font-bold text-agri-900">₹{Math.round(expectedRevenue).toLocaleString('en-IN')}</p>
-                  </div>
-                  <div className={`rounded-2xl border px-4 py-3 ${estimatedProfit >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
-                    <p className={`text-[10px] font-bold uppercase ${estimatedProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{t('analyticsPage.estProfit')}</p>
-                    <p className={`font-display text-xl font-bold ${estimatedProfit >= 0 ? 'text-emerald-900' : 'text-rose-900'}`}>
-                      {estimatedProfit >= 0 ? '' : '-'}₹{Math.abs(Math.round(estimatedProfit)).toLocaleString('en-IN')}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
 
           <p className="text-[11px] text-sage-400 text-center px-4">
             {t('analyticsPage.advisoryDisclaimer')}

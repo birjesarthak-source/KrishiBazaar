@@ -9,10 +9,8 @@ export const adminService = {
       params: status && status !== 'ALL' ? { status } : {},
     }),
   getRtcApplicationDetails: (id) => api.get(`/api/admin/rtc/applications/${id}`),
-  extractRtcOcr: (id, ocrText = '') =>
-    api.post(`/api/admin/rtc/applications/${id}/extract`, { ocrText }),
-  approveRtc: (id, comments = '', verifiedFields = null) =>
-    api.patch(`/api/admin/rtc/applications/${id}/approve`, { comments, verifiedFields }),
+  approveRtc: (id, comments = '') =>
+    api.patch(`/api/admin/rtc/applications/${id}/approve`, { comments }),
   rejectRtc: (id, rejectionReason, comments = '') =>
     api.patch(`/api/admin/rtc/applications/${id}/reject`, { rejectionReason, comments }),
 };

@@ -20,14 +20,7 @@ public class RtcController {
         this.rtcService = rtcService;
     }
 
-    @PostMapping(value = "/api/rtc/extract", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<Map<String, Object>>> extractOcrFarmerBlocked() {
-        throw new com.agribazaar.common.UnauthorizedActionException(
-                "OCR extraction is restricted to authorized administrators."
-        );
-    }
-
-    @PostMapping({"/api/rtc/submit", "/api/rtc/resubmit"})
+    @PostMapping("/api/rtc/submit")
     public ResponseEntity<ApiResponse<RtcVerification>> submitRtc(
             @AuthenticationPrincipal AuthenticatedUser user,
             @RequestBody Map<String, Object> payload
@@ -37,17 +30,14 @@ public class RtcController {
                 .body(ApiResponse.ok("RTC document uploaded successfully. Awaiting admin verification.", saved));
     }
 
-    @PostMapping("/api/admin/rtc/applications/{id}/extract")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> adminExtractOcr(
+    @PostMapping("/api/rtc/resubmit")
+    public ResponseEntity<ApiResponse<RtcVerification>> resubmitRtc(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> body
+            @RequestBody Map<String, Object> payload
     ) {
-        String ocrText = body != null ? body.get("ocrText") : "";
-        return ResponseEntity.ok(ApiResponse.ok(
-                "RTC details extracted for admin review.",
-                rtcService.adminExtractOcrFields(id, ocrText)
-        ));
+        RtcVerification saved = rtcService.submitApplication(user.userId(), payload);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok("RTC document uploaded successfully. Awaiting admin verification.", saved));
     }
 
     @GetMapping("/api/rtc/my")

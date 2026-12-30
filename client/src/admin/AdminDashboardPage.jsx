@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import Tesseract from 'tesseract.js';
 import {
   ShieldCheck,
   Check,
@@ -12,8 +11,6 @@ import {
   ZoomIn,
   ZoomOut,
   Download,
-  ScanText,
-  Loader2,
   ExternalLink,
 } from 'lucide-react';
 import { adminService } from '../shared/services/adminService';
@@ -28,19 +25,6 @@ const REJECTION_REASONS = [
   'RTC document is incomplete',
   'Required information is missing',
   'Document appears invalid and requires clarification',
-];
-
-const RTC_FIELD_KEYS = [
-  'farmerName',
-  'fatherName',
-  'rtcNumber',
-  'surveyNumber',
-  'hissaNumber',
-  'village',
-  'hobli',
-  'taluk',
-  'district',
-  'landExtent',
 ];
 
 function safeParseJson(str) {
@@ -58,10 +42,6 @@ export default function AdminDashboardPage({ showToast }) {
   const [rtcData, setRtcData] = useState({ counts: { total: 0, pending: 0, approved: 0, rejected: 0 }, applications: [] });
   const [rtcFilter, setRtcFilter] = useState('ALL');
   const [selectedRtc, setSelectedRtc] = useState(null);
-  const [rtcEditFields, setRtcEditFields] = useState({});
-  const [rtcFieldConfidence, setRtcFieldConfidence] = useState({});
-  const [extractingOcr, setExtractingOcr] = useState(false);
-  const [ocrProgress, setOcrProgress] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [rejectReason, setRejectReason] = useState(REJECTION_REASONS[0]);
   const [adminComment, setAdminComment] = useState('');
@@ -126,64 +106,12 @@ export default function AdminDashboardPage({ showToast }) {
     setSelectedRtc(app);
     setZoom(1);
     setAdminComment('');
-    const ocr = safeParseJson(app.ocrExtractedJson);
-    const confirmed = safeParseJson(app.farmerConfirmedJson);
-    const initial = {};
-    const conf = {};
-    RTC_FIELD_KEYS.forEach((k) => {
-      const val = confirmed[k] || ocr[k] || app[k] || '';
-      initial[k] = val;
-      conf[k] = val ? 'extracted' : 'missing';
-    });
-    setRtcEditFields(initial);
-    setRtcFieldConfidence(conf);
-  };
-
-  const handleExtractOcr = async (app) => {
-    setExtractingOcr(true);
-    setOcrProgress(0);
-    let rawText = '';
-    try {
-      const docUrl = resolveMediaUrl(app.documentUrl);
-      const isPdf = (app.fileName || '').toLowerCase().endsWith('.pdf');
-      if (!isPdf) {
-        const res = await Tesseract.recognize(docUrl, 'eng+kan', {
-          logger: (m) => {
-            if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-              setOcrProgress(Math.round(m.progress * 100));
-            }
-          },
-        });
-        rawText = res?.data?.text || '';
-      }
-      const apiRes = await adminService.extractRtcOcr(app.id, rawText);
-      const data = apiRes.data || {};
-      const extracted = data.extractedFields || {};
-      setRtcEditFields((prev) => {
-        const next = { ...prev };
-        RTC_FIELD_KEYS.forEach((k) => {
-          next[k] = extracted[k] || '';
-        });
-        return next;
-      });
-      setRtcFieldConfidence(data.fieldConfidence || {});
-      showToast(
-        isPdf
-          ? 'PDF preview loaded. Please verify and fill fields manually.'
-          : 'OCR details extracted for Admin review!',
-        'success'
-      );
-    } catch (err) {
-      showToast(err.message || 'Could not extract OCR details.', 'error');
-    } finally {
-      setExtractingOcr(false);
-    }
   };
 
   const handleApproveRtc = async (id) => {
     setBusyId(id);
     try {
-      await adminService.approveRtc(id, adminComment || 'Verified and approved by Admin', rtcEditFields);
+      await adminService.approveRtc(id, adminComment || 'Manually verified and approved by Admin');
       showToast('RTC verified and approved! Farmer can now sell crops.', 'success');
       setSelectedRtc(null);
       setAdminComment('');
@@ -520,52 +448,42 @@ export default function AdminDashboardPage({ showToast }) {
                   </div>
                 </div>
 
-                {/* RIGHT: Admin-Side OCR Extraction + Editable Verification Form */}
+                {/* RIGHT: Manual Admin Review (Document-only, no OCR) */}
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <h3 className="text-xs font-bold uppercase text-sage-600">
-                      RTC Details (Editable by Admin)
-                    </h3>
-                    <button
-                      type="button"
-                      disabled={extractingOcr}
-                      onClick={() => handleExtractOcr(selectedRtc)}
-                      className="bg-agri-900 hover:bg-agri-800 disabled:bg-sage-300 text-ivory text-xs font-bold px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5"
-                    >
-                      {extractingOcr ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ScanText className="w-3.5 h-3.5" />}
-                      {extractingOcr ? `Extracting${ocrProgress > 0 ? ` (${ocrProgress}%)` : '...'}` : 'Extract RTC Details'}
-                    </button>
+                  <h3 className="text-xs font-bold uppercase text-sage-600">
+                    Manual Verification Details
+                  </h3>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="bg-cream border border-line rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-sage-500">Farmer Name</p>
+                      <p className="font-bold text-charcoal mt-0.5">{selectedRtc.farmerName || '—'}</p>
+                    </div>
+                    <div className="bg-cream border border-line rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-sage-500">Farmer ID</p>
+                      <p className="font-bold text-charcoal mt-0.5">#{selectedRtc.farmerId}</p>
+                    </div>
+                    <div className="bg-cream border border-line rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-sage-500">District</p>
+                      <p className="font-bold text-charcoal mt-0.5">{selectedRtc.district || '—'}</p>
+                    </div>
+                    <div className="bg-cream border border-line rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-sage-500">Village</p>
+                      <p className="font-bold text-charcoal mt-0.5">{selectedRtc.village || '—'}</p>
+                    </div>
+                    <div className="bg-cream border border-line rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-sage-500">File Name</p>
+                      <p className="font-semibold text-charcoal mt-0.5 truncate">{selectedRtc.fileName || '—'}</p>
+                    </div>
+                    <div className="bg-cream border border-line rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-sage-500">Upload Date</p>
+                      <p className="font-semibold text-charcoal mt-0.5">
+                        {selectedRtc.submittedAt ? new Date(selectedRtc.submittedAt).toLocaleString() : '—'}
+                      </p>
+                    </div>
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-72 overflow-y-auto pr-1">
-                    {RTC_FIELD_KEYS.map((f) => {
-                      const val = rtcEditFields[f] ?? '';
-                      const isMissing = !val.trim() || rtcFieldConfidence[f] === 'missing';
-                      return (
-                        <div key={f}>
-                          <label className="flex items-center justify-between text-[10px] font-bold uppercase mb-1 text-sage-600">
-                            <span>{t(f)}</span>
-                            <span className={isMissing ? 'text-amber-700' : 'text-emerald-700'}>
-                              {isMissing ? 'Missing' : 'Extracted'}
-                            </span>
-                          </label>
-                          <input
-                            type="text"
-                            value={val}
-                            onChange={(e) => {
-                              const v = e.target.value;
-                              setRtcEditFields((prev) => ({ ...prev, [f]: v }));
-                              setRtcFieldConfidence((prev) => ({ ...prev, [f]: v.trim() ? 'extracted' : 'missing' }));
-                            }}
-                            placeholder="Enter manually if needed"
-                            className={`w-full rounded-xl px-3 py-2 text-xs font-medium border focus:outline-none focus:border-agri-700 ${
-                              isMissing ? 'bg-amber-50/70 border-amber-300' : 'bg-cream border-line'
-                            }`}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <p className="text-xs text-sage-600 bg-sand/60 border border-line rounded-xl p-3">
+                    Inspect the original RTC document on the left carefully before approving or rejecting. Verify farmer name, survey number, village, hobli, taluk, district, and land extent manually.
+                  </p>
 
                   <div className="space-y-2.5 pt-2 border-t border-line">
                     <label className="block text-xs font-bold text-charcoal">
