@@ -21,6 +21,7 @@ import { cropService } from '../services/cropService';
 import { REGION_CONFIG } from '../../config/regionConfig';
 import SearchBar from '../components/SearchBar';
 import CropCard from '../components/CropCard';
+import { localizeCropName, localizeDistrict } from '../../i18n/localizeData';
 
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=1400&q=85';
@@ -59,7 +60,8 @@ const FARMER_STORIES = [
 ];
 
 export default function HomePage({ onOpenVoice }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [stats, setStats] = useState({
@@ -470,11 +472,11 @@ export default function HomePage({ onOpenVoice }) {
                   <div>
                     <div className="text-sm font-bold text-charcoal">{story.name}</div>
                     <div className="text-xs text-sage-500 inline-flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-terracotta-500" /> {story.region}
+                      <MapPin className="w-3 h-3 text-terracotta-500" /> {localizeDistrict(story.region, lang)}
                     </div>
                   </div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-agri-800 bg-agri-50 px-2.5 py-1 rounded-full">
-                    {story.crop}
+                    {localizeCropName(story.crop, lang)}
                   </span>
                 </figcaption>
               </figure>

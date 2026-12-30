@@ -19,9 +19,11 @@ import { useAuth } from '../shared/hooks/useAuth';
 import FarmMap from '../shared/components/FarmMap';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
+import { localizeCropName, localizeDistrict, localizeState, localizeUnit, localizeMetaBadge } from '../i18n/localizeData';
 
 export default function CropDetailsPage({ showToast }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
   const { id } = useParams();
   const navigate = useNavigate();
   const { isAuthenticated, isCustomer } = useAuth();
@@ -148,7 +150,7 @@ export default function CropDetailsPage({ showToast }) {
               )}
               <div className="absolute top-4 left-4 flex gap-2">
                 <span className="bg-ivory/95 backdrop-blur-sm text-agri-900 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm">
-                  {crop.categoryName}
+                  {t(`common.categories.${crop.categoryName}`, crop.categoryName)}
                 </span>
               </div>
             </div>
@@ -195,7 +197,7 @@ export default function CropDetailsPage({ showToast }) {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-sage-600 flex items-center gap-1.5">
                 <MapPin className="w-4 h-4 text-terracotta-500" />
-                {crop.farmerVillage}, {crop.farmerDistrict}, {crop.farmerState}
+                {crop.farmerVillage}, {localizeDistrict(crop.farmerDistrict, lang)}, {localizeState(crop.farmerState, lang)}
               </span>
               <span className="bg-agri-50 border border-agri-200 text-agri-800 px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-agri-600" /> {crop.farmerVerificationStatus === 'VERIFIED' ? t('cropDetails.verifiedGrower') : t('cropDetails.pendingReview')}
@@ -204,7 +206,7 @@ export default function CropDetailsPage({ showToast }) {
 
             <div>
               <h1 className="font-display text-3xl font-semibold text-charcoal leading-tight">
-                {crop.cropName}
+                {localizeCropName(crop.cropName, lang)}
               </h1>
               {crop.variety && (
                 <p className="text-sm font-medium text-sage-500 mt-0.5">{t('cropDetails.variety')}: {crop.variety}</p>
@@ -217,13 +219,13 @@ export default function CropDetailsPage({ showToast }) {
               <div className="bg-cream border border-line rounded-xl p-3.5">
                 <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">{t('cropDetails.farmGatePrice')}</div>
                 <div className="font-display text-2xl font-bold text-agri-900 mt-0.5">
-                  ₹{crop.pricePerUnit} <span className="font-sans text-xs font-medium text-sage-500">/ {crop.unit}</span>
+                  ₹{crop.pricePerUnit} <span className="font-sans text-xs font-medium text-sage-500">/ {localizeUnit(crop.unit, lang)}</span>
                 </div>
               </div>
               <div className="bg-cream border border-line rounded-xl p-3.5">
                 <div className="text-[10px] font-bold text-sage-500 uppercase tracking-wider">{t('cropDetails.availableStock')}</div>
                 <div className="font-display text-2xl font-bold text-charcoal mt-0.5">
-                  {crop.quantityAvailable} <span className="font-sans text-xs font-medium text-sage-500">{crop.unit}</span>
+                  {crop.quantityAvailable} <span className="font-sans text-xs font-medium text-sage-500">{localizeUnit(crop.unit, lang)}</span>
                 </div>
               </div>
             </div>
@@ -238,13 +240,13 @@ export default function CropDetailsPage({ showToast }) {
               {(crop.qualityGrade || crop.packagingType || crop.minOrderQty || crop.shelfLifeDays || crop.moisturePercent) && (
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-2.5 mt-2 border-t border-line">
                   {crop.qualityGrade && (
-                    <div>{t('cropDetails.grade')}: <strong className="text-charcoal">{crop.qualityGrade}</strong></div>
+                    <div>{t('cropDetails.grade')}: <strong className="text-charcoal">{localizeMetaBadge(crop.qualityGrade, lang)}</strong></div>
                   )}
                   {crop.packagingType && (
-                    <div>{t('cropDetails.pack')}: <strong className="text-charcoal">{crop.packagingType}</strong></div>
+                    <div>{t('cropDetails.pack')}: <strong className="text-charcoal">{localizeMetaBadge(crop.packagingType, lang)}</strong></div>
                   )}
                   {crop.minOrderQty != null && (
-                    <div>{t('cropDetails.minOrder')}: <strong className="text-charcoal">{crop.minOrderQty} {crop.unit}</strong></div>
+                    <div>{t('cropDetails.minOrder')}: <strong className="text-charcoal">{crop.minOrderQty} {localizeUnit(crop.unit, lang)}</strong></div>
                   )}
                   {crop.shelfLifeDays != null && (
                     <div>{t('cropDetails.shelfLife')}: <strong className="text-charcoal">{crop.shelfLifeDays} {t('cropDetails.days')}</strong></div>

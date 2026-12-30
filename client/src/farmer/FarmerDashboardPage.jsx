@@ -19,9 +19,11 @@ import { farmerService } from '../shared/services/farmerService';
 import { negotiationService } from '../shared/services/negotiationService';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
+import { localizeCropName, localizeDistrict, localizeState, localizeUnit } from '../i18n/localizeData';
 
 export default function FarmerDashboardPage({ showToast }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
   const [dashboard, setDashboard] = useState(null);
   const [profile, setProfile] = useState(null);
   const [enquiries, setEnquiries] = useState([]);
@@ -106,7 +108,7 @@ export default function FarmerDashboardPage({ showToast }) {
           <p className="text-xs sm:text-sm text-sage-200 flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-terracotta-300" />
-              {profile?.village}, {profile?.district}, {profile?.state}
+              {profile?.village}, {localizeDistrict(profile?.district, lang)}, {localizeState(profile?.state, lang)}
             </span>
             <span className="bg-white/10 border border-white/15 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
               {t(`common.status.${profile?.verificationStatus}`, profile?.verificationStatus)}
@@ -171,7 +173,10 @@ export default function FarmerDashboardPage({ showToast }) {
         {dashboard?.cropBreakdown?.length ? (
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dashboard.cropBreakdown} barCategoryGap="28%">
+              <BarChart
+                data={dashboard.cropBreakdown.map((d) => ({ ...d, cropLabel: localizeCropName(d.cropName, lang) }))}
+                barCategoryGap="28%"
+              >
                 <defs>
                   <linearGradient id="farmerBar" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#1E4D38" />
@@ -179,7 +184,7 @@ export default function FarmerDashboardPage({ showToast }) {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
-                <XAxis dataKey="cropName" tick={{ fontSize: 11, fill: '#566352' }} axisLine={false} tickLine={false} />
+                <XAxis dataKey="cropLabel" tick={{ fontSize: 11, fill: '#566352' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} />
                 <Tooltip
                   contentStyle={{
@@ -214,10 +219,10 @@ export default function FarmerDashboardPage({ showToast }) {
                 <div key={e.id} className="p-4 rounded-xl border border-line bg-cream space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="font-bold text-sm text-charcoal">{e.cropName}</span>
+                      <span className="font-bold text-sm text-charcoal">{localizeCropName(e.cropName, lang)}</span>
                       <p className="text-xs text-sage-600 mt-0.5">
-                        {e.customerName} ({e.customerMobile}) · {e.requestedQuantity} {e.unit}
-                        {e.offeredPricePerUnit ? ` @ ₹${e.offeredPricePerUnit}/${e.unit}` : ''}
+                        {e.customerName} ({e.customerMobile}) · {e.requestedQuantity} {localizeUnit(e.unit, lang)}
+                        {e.offeredPricePerUnit ? ` @ ₹${e.offeredPricePerUnit}/${localizeUnit(e.unit, lang)}` : ''}
                       </p>
                     </div>
                     <span className="bg-white border border-line px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-agri-800 shrink-0">
@@ -289,7 +294,7 @@ export default function FarmerDashboardPage({ showToast }) {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="font-bold text-sm text-charcoal">
-                        {o.items?.[0]?.cropName} ({o.items?.[0]?.quantity} {o.items?.[0]?.unit})
+                        {localizeCropName(o.items?.[0]?.cropName, lang)} ({o.items?.[0]?.quantity} {localizeUnit(o.items?.[0]?.unit, lang)})
                       </span>
                       <p className="text-xs font-semibold text-agri-800">₹{o.totalAmount} · {t('farmerDash.orderNumber', { id: o.id })}</p>
                     </div>

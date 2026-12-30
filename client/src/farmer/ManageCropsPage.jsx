@@ -6,9 +6,11 @@ import { farmerService } from '../shared/services/farmerService';
 import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../shared/services/api';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
+import { localizeCropName, localizeUnit } from '../i18n/localizeData';
 
 export default function ManageCropsPage({ showToast }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
   const [crops, setCrops] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -115,10 +117,10 @@ export default function ManageCropsPage({ showToast }) {
                       <span className="text-xs text-sage-400">{t('manageCropsPage.harvestLabel', { date: c.harvestDate })}</span>
                     </div>
                     <h3 className="font-display text-xl font-semibold text-charcoal mt-1">
-                      {c.cropName} {c.variety ? `(${c.variety})` : ''}
+                      {localizeCropName(c.cropName, lang)} {c.variety ? `(${c.variety})` : ''}
                     </h3>
                     <p className="text-xs text-sage-600 font-semibold">
-                      ₹{c.pricePerUnit} / {c.unit} · {t('manageCropsPage.availableLabel', { qty: c.quantityAvailable, unit: c.unit })}
+                      ₹{c.pricePerUnit} / {localizeUnit(c.unit, lang)} · {t('manageCropsPage.availableLabel', { qty: c.quantityAvailable, unit: localizeUnit(c.unit, lang) })}
                     </p>
                   </div>
                 </div>

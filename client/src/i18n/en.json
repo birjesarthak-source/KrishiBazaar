@@ -211,7 +211,9 @@
     "within": "Within",
     "emptyTitle": "No harvests match these filters",
     "emptyDesc": "Try clearing the state, district, or price filters to view more crops.",
-    "resetFilters": "Reset Filters"
+    "resetFilters": "Reset Filters",
+    "saveCrop": "Save crop",
+    "removeSaved": "Remove from saved"
   },
 
   "cropDetails": {

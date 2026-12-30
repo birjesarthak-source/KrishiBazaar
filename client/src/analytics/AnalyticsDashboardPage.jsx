@@ -41,6 +41,7 @@ import { REGION_CONFIG } from '../config/regionConfig';
 import { analyticsService } from '../shared/services/analyticsService';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
+import { localizeCropName, localizeDistrict, localizeState, localizeSignal } from '../i18n/localizeData';
 
 const DONUT_COLORS = ['#143628', '#25583D', '#C45D3E', '#D49A3A', '#6C9476', '#9BB9A1'];
 
@@ -151,7 +152,8 @@ function shortDateLabel(isoDate) {
 }
 
 export default function AnalyticsDashboardPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') || 'overview';
   const normalizedTab =
@@ -409,7 +411,7 @@ export default function AnalyticsDashboardPage() {
                 </option>
                 {districts.map((d) => (
                   <option key={d} value={d} className="text-charcoal bg-ivory">
-                    {d}
+                    {localizeDistrict(d, lang)}
                   </option>
                 ))}
               </select>
@@ -438,7 +440,7 @@ export default function AnalyticsDashboardPage() {
         />
         <HeroStat
           icon={IndianRupee}
-          label={kpis.featuredCrop ? t('analyticsPage.cropMandi', { crop: kpis.featuredCrop.cropName }) : t('analyticsPage.mandiRate')}
+          label={kpis.featuredCrop ? t('analyticsPage.cropMandi', { crop: localizeCropName(kpis.featuredCrop.cropName, lang) }) : t('analyticsPage.mandiRate')}
           value={kpis.featuredCrop ? `₹${kpis.featuredCrop.medianPricePerKg}/kg` : '—'}
           sub={kpis.featuredCrop ? t('analyticsPage.perQuintal', { price: kpis.featuredCrop.medianPrice }) : t('analyticsPage.syncApmcs')}
           gradient="from-terracotta-500 to-terracotta-600"
@@ -452,7 +454,7 @@ export default function AnalyticsDashboardPage() {
         />
         <HeroStat
           icon={CloudRain}
-          label={t('analyticsPage.rain7dLabel', { district })}
+          label={t('analyticsPage.rain7dLabel', { district: localizeDistrict(district, lang) })}
           value={kpis.rain7d}
           sub={kpis.tempRange}
           gradient="from-agri-500 to-agri-700"
@@ -506,7 +508,10 @@ export default function AnalyticsDashboardPage() {
             <div className="h-72">
               {supply?.cropSupply?.length ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={(supply.cropSupply || []).slice(0, 8)} barCategoryGap="24%">
+                  <BarChart
+                    data={(supply.cropSupply || []).slice(0, 8).map((s) => ({ ...s, cropLabel: localizeCropName(s.cropName, lang) }))}
+                    barCategoryGap="24%"
+                  >
                     <defs>
                       <linearGradient id="supplyGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="#143628" stopOpacity={0.95} />
@@ -514,7 +519,7 @@ export default function AnalyticsDashboardPage() {
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
-                    <XAxis dataKey="cropName" tick={{ fontSize: 11, fill: '#424D3F', fontWeight: 600 }} axisLine={false} tickLine={false} />
+                    <XAxis dataKey="cropLabel" tick={{ fontSize: 11, fill: '#424D3F', fontWeight: 600 }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
@@ -543,9 +548,9 @@ export default function AnalyticsDashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={supply?.regionalSupply || []}
+                    data={(supply?.regionalSupply || []).map((r) => ({ ...r, districtLabel: localizeDistrict(r.district || r.regionLabel, lang) }))}
                     dataKey="totalQuantity"
-                    nameKey="district"
+                    nameKey="districtLabel"
                     cx="50%"
                     cy="50%"
                     innerRadius={64}
@@ -581,7 +586,7 @@ export default function AnalyticsDashboardPage() {
                     className="w-2.5 h-2.5 rounded-full"
                     style={{ backgroundColor: DONUT_COLORS[i % DONUT_COLORS.length] }}
                   />
-                  {r.district || r.regionLabel}
+                  {localizeDistrict(r.district || r.regionLabel, lang)}
                 </span>
               ))}
             </div>
@@ -599,7 +604,7 @@ export default function AnalyticsDashboardPage() {
 
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={demand?.actualDemand || []} barGap={8}>
+                <BarChart data={(demand?.actualDemand || []).map((d) => ({ ...d, cropLabel: localizeCropName(d.cropName, lang) }))} barGap={8}>
                   <defs>
                     <linearGradient id="enqGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#D49A3A" />
@@ -611,7 +616,7 @@ export default function AnalyticsDashboardPage() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
-                  <XAxis dataKey="cropName" tick={{ fontSize: 12, fill: '#424D3F', fontWeight: 600 }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="cropLabel" tick={{ fontSize: 12, fill: '#424D3F', fontWeight: 600 }} axisLine={false} tickLine={false} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: 'rgba(212, 154, 58, 0.08)' }} />
                   <Bar dataKey="enquiryCount" name={t('analyticsPage.enquiries')} fill="url(#enqGrad)" radius={[10, 10, 4, 4]} maxBarSize={36} />
@@ -639,7 +644,7 @@ export default function AnalyticsDashboardPage() {
                 return (
                   <div key={row.cropName} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-bold text-sage-700">
-                      <span>{row.cropName}</span>
+                      <span>{localizeCropName(row.cropName, lang)}</span>
                       <span className="text-charcoal font-black">{row.estimatedDemandScore}%</span>
                     </div>
                     <div className="h-3 bg-sand rounded-full overflow-hidden">
@@ -687,8 +692,8 @@ export default function AnalyticsDashboardPage() {
                       const spread = Number(row.spreadPct || 0);
                       return (
                         <tr key={`${row.cropName}-${row.district}-${idx}`} className="hover:bg-cream/80 transition-colors">
-                          <td className="px-4 py-3 font-bold text-charcoal">{row.cropName}</td>
-                          <td className="px-4 py-3 text-sage-600">{row.district}</td>
+                          <td className="px-4 py-3 font-bold text-charcoal">{localizeCropName(row.cropName, lang)}</td>
+                          <td className="px-4 py-3 text-sage-600">{localizeDistrict(row.district, lang)}</td>
                           <td className="px-4 py-3 font-bold text-agri-900">₹{row.farmPricePerKg}</td>
                           <td className="px-4 py-3 text-charcoal">₹{row.mandiMedianPerKg}</td>
                           <td className={`px-4 py-3 font-bold ${spread < 0 ? 'text-agri-700' : 'text-terracotta-600'}`}>
@@ -704,7 +709,7 @@ export default function AnalyticsDashboardPage() {
                                   : 'bg-gold-50 text-gold-700 border-gold-200'
                               }`}
                             >
-                              {row.signal}
+                              {localizeSignal(row.signal, lang)}
                             </span>
                           </td>
                         </tr>
@@ -794,7 +799,7 @@ export default function AnalyticsDashboardPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="font-display text-base font-bold text-charcoal leading-tight">
-                      {c.cropName}
+                      {localizeCropName(c.cropName, lang)}
                     </h4>
                     <span
                       className={`inline-flex items-center gap-1 text-[10px] font-bold shrink-0 ${
@@ -907,7 +912,7 @@ export default function AnalyticsDashboardPage() {
                   <option value="">{t('analyticsPage.allKarnatakaCrops')}</option>
                   {(prices.cropSummaries || []).map((c) => (
                     <option key={c.cropName} value={c.cropName}>
-                      {c.cropName}
+                      {localizeCropName(c.cropName, lang)}
                     </option>
                   ))}
                 </select>
@@ -969,13 +974,16 @@ export default function AnalyticsDashboardPage() {
                         data={(prices?.cropSummaries || [])
                           .filter((c) => !selectedCropTrend || c.cropName.toLowerCase().includes(selectedCropTrend.toLowerCase()))
                           .slice(0, 10)
-                          .map((c) => ({
-                            crop: c.cropName.length > 14 ? `${c.cropName.slice(0, 13)}…` : c.cropName,
-                            fullCrop: c.cropName,
-                            minKg: Math.round((Number(c.minPrice || 0) / 100) * 100) / 100,
-                            modalKg: Number(c.medianPricePerKg || 0),
-                            maxKg: Math.round((Number(c.maxPrice || 0) / 100) * 100) / 100,
-                          }))}
+                          .map((c) => {
+                            const displayName = localizeCropName(c.cropName, lang);
+                            return {
+                              crop: displayName.length > 14 ? `${displayName.slice(0, 13)}…` : displayName,
+                              fullCrop: displayName,
+                              minKg: Math.round((Number(c.minPrice || 0) / 100) * 100) / 100,
+                              modalKg: Number(c.medianPricePerKg || 0),
+                              maxKg: Math.round((Number(c.maxPrice || 0) / 100) * 100) / 100,
+                            };
+                          })}
                         barGap={4}
                         barCategoryGap="24%"
                       >
@@ -1034,8 +1042,8 @@ export default function AnalyticsDashboardPage() {
                       const spread = Number(row.spreadPct || 0);
                       return (
                         <tr key={`${row.cropName}-${row.district}-${idx}`} className="hover:bg-cream/80 transition-colors">
-                          <td className="px-4 py-3 font-bold text-charcoal">{row.cropName}</td>
-                          <td className="px-4 py-3 text-sage-600">{row.district}</td>
+                          <td className="px-4 py-3 font-bold text-charcoal">{localizeCropName(row.cropName, lang)}</td>
+                          <td className="px-4 py-3 text-sage-600">{localizeDistrict(row.district, lang)}</td>
                           <td className="px-4 py-3 font-bold text-agri-900">₹{row.farmPricePerKg}</td>
                           <td className="px-4 py-3 text-charcoal">₹{row.mandiMedianPerKg}</td>
                           <td className={`px-4 py-3 font-bold ${spread < 0 ? 'text-agri-700' : 'text-terracotta-600'}`}>
@@ -1051,7 +1059,7 @@ export default function AnalyticsDashboardPage() {
                                   : 'bg-gold-50 text-gold-700 border-gold-200'
                               }`}
                             >
-                              {row.signal}
+                              {localizeSignal(row.signal, lang)}
                             </span>
                           </td>
                         </tr>
@@ -1076,7 +1084,7 @@ export default function AnalyticsDashboardPage() {
                     <Sun className="w-3.5 h-3.5" /> {t('analyticsPage.weatherBadge')}
                   </span>
                   <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
-                    {weather.hub}, Karnataka
+                    {localizeDistrict(weather.hub, lang)}, {localizeState('Karnataka', lang)}
                   </h2>
                   <p className="text-xs sm:text-sm text-sky-50/90">
                     {t('analyticsPage.weatherSub')}
@@ -1220,7 +1228,7 @@ export default function AnalyticsDashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-3xl border border-line p-4 shadow-card">
             <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-charcoal">
               <MapPin className="w-4 h-4 text-terracotta-500" />
-              <span>{t('analyticsPage.suggestionsFor')} <span className="text-agri-800">{district || 'Karnataka'}, Karnataka</span></span>
+              <span>{t('analyticsPage.suggestionsFor')} <span className="text-agri-800">{localizeDistrict(district || 'Karnataka', lang)}, {localizeState('Karnataka', lang)}</span></span>
               {recommendations.agroZone && (
                 <span className="px-2.5 py-0.5 rounded-full bg-agri-50 border border-agri-200 text-agri-900 text-[11px] font-semibold">
                   {recommendations.agroZone}
@@ -1278,7 +1286,7 @@ export default function AnalyticsDashboardPage() {
                       <span className={`inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${tier.style}`}>
                         {tier.label}
                       </span>
-                      <h4 className="font-display text-lg font-bold text-charcoal">{rec.cropName}</h4>
+                      <h4 className="font-display text-lg font-bold text-charcoal">{localizeCropName(rec.cropName, lang)}</h4>
                     </div>
                     <ScoreRing score={score} />
                   </div>

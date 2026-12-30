@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { MapPin, Heart, ShieldCheck, ArrowUpRight, Sprout } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { resolveMediaUrl, FALLBACK_CROP_IMAGE } from '../services/api';
+import { localizeCropName, localizeDistrict, localizeState, localizeUnit, localizeMetaBadge } from '../../i18n/localizeData';
 
 export default function CropCard({ crop, isFavourite = false, onToggleFavourite, onContact }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
   const primaryImage =
     crop.media?.find((m) => m.mediaType === 'IMAGE' && m.primary) ||
     crop.media?.find((m) => m.mediaType === 'IMAGE');
@@ -43,7 +45,7 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
               onToggleFavourite(crop.id);
             }}
             className="absolute top-3 right-3 w-8 h-8 rounded-full bg-ivory/95 hover:bg-white flex items-center justify-center shadow-sm transition-transform active:scale-95"
-            aria-label={isFavourite ? 'Remove from saved' : 'Save crop'}
+            aria-label={isFavourite ? t('marketplacePage.removeSaved', 'Remove from saved') : t('marketplacePage.saveCrop', 'Save crop')}
           >
             <Heart
               className={`w-4 h-4 ${
@@ -57,7 +59,7 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
         <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 text-ivory text-[11px] font-semibold">
           <span className="inline-flex items-center gap-1 truncate drop-shadow-sm">
             <MapPin className="w-3.5 h-3.5 text-gold-300 shrink-0" />
-            {crop.farmerDistrict}, {crop.farmerState}
+            {localizeDistrict(crop.farmerDistrict, lang)}, {localizeState(crop.farmerState, lang)}
           </span>
           {crop.distanceKm !== null && crop.distanceKm !== undefined && (
             <span className="bg-charcoal/70 backdrop-blur-sm px-2 py-0.5 rounded-full text-[10px] shrink-0">
@@ -72,7 +74,7 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
           <div className="flex items-start justify-between gap-2">
             <Link to={`/crops/${crop.id}`} className="min-w-0">
               <h3 className="font-display text-lg font-semibold text-charcoal group-hover:text-agri-700 transition-colors leading-snug truncate">
-                {crop.cropName}
+                {localizeCropName(crop.cropName, lang)}
               </h3>
             </Link>
             <span
@@ -94,12 +96,12 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
             <div className="flex flex-wrap gap-1.5 pt-0.5">
               {crop.qualityGrade && (
                 <span className="text-[10px] font-semibold bg-earth-50 text-earth-700 border border-earth-200 px-2 py-0.5 rounded-full">
-                  {crop.qualityGrade}
+                  {localizeMetaBadge(crop.qualityGrade, lang)}
                 </span>
               )}
               {crop.packagingType && (
                 <span className="text-[10px] font-medium bg-sand text-sage-700 px-2 py-0.5 rounded-full">
-                  {crop.packagingType}
+                  {localizeMetaBadge(crop.packagingType, lang)}
                 </span>
               )}
             </div>
@@ -116,12 +118,12 @@ export default function CropCard({ crop, isFavourite = false, onToggleFavourite,
               <span className="text-xl font-extrabold text-charcoal tracking-tight">
                 ₹{crop.pricePerUnit}
               </span>
-              <span className="text-xs font-medium text-sage-500"> / {crop.unit}</span>
+              <span className="text-xs font-medium text-sage-500"> / {localizeUnit(crop.unit, lang)}</span>
             </div>
             <div className="text-right text-[11px]">
               <span className="text-sage-400 block leading-none">{t('common.inStock')}</span>
               <span className="font-bold text-agri-800">
-                {crop.quantityAvailable} {crop.unit}
+                {crop.quantityAvailable} {localizeUnit(crop.unit, lang)}
               </span>
             </div>
           </div>

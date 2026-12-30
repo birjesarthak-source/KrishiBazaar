@@ -7,9 +7,11 @@ import { negotiationService } from '../shared/services/negotiationService';
 import CropCard from '../shared/components/CropCard';
 import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
+import { localizeCropName, localizeDistrict, localizeState, localizeUnit } from '../i18n/localizeData';
 
 export default function CustomerDashboardPage({ showToast }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
   const [profile, setProfile] = useState(null);
   const [favourites, setFavourites] = useState([]);
   const [enquiries, setEnquiries] = useState([]);
@@ -82,7 +84,7 @@ export default function CustomerDashboardPage({ showToast }) {
           <p className="text-xs sm:text-sm text-sage-200 flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-terracotta-300" />
-              {profile?.district}, {profile?.state}
+              {localizeDistrict(profile?.district, lang)}, {localizeState(profile?.state, lang)}
             </span>
             <span>• {profile?.mobileNumber}</span>
           </p>
@@ -167,13 +169,13 @@ export default function CustomerDashboardPage({ showToast }) {
               {enquiries.map((e) => (
                 <div key={e.id} className="p-4 rounded-xl border border-line bg-cream space-y-1">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-charcoal">{e.cropName}</span>
+                    <span className="font-bold text-charcoal">{localizeCropName(e.cropName, lang)}</span>
                     <span className="bg-white border border-line px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-agri-800">
                       {t(`common.status.${e.status}`, e.status)}
                     </span>
                   </div>
                   <p className="text-xs text-sage-600">
-                    {t('customerDash.growerLine', { name: e.farmerName, mobile: e.farmerMobile, qty: e.requestedQuantity, unit: e.unit })}
+                    {t('customerDash.growerLine', { name: e.farmerName, mobile: e.farmerMobile, qty: e.requestedQuantity, unit: localizeUnit(e.unit, lang) })}
                   </p>
                   {e.farmerReply && (
                     <p className="text-xs font-semibold text-agri-800 pt-1">{t('customerDash.replyPrefix')} “{e.farmerReply}”</p>
@@ -235,7 +237,7 @@ export default function CustomerDashboardPage({ showToast }) {
                     </span>
                   </div>
                   <p className="text-xs text-sage-700 font-medium">
-                    {o.items?.[0]?.cropName} ({o.items?.[0]?.quantity} {o.items?.[0]?.unit}) · {o.farmerName} ({o.farmerMobile})
+                    {localizeCropName(o.items?.[0]?.cropName, lang)} ({o.items?.[0]?.quantity} {localizeUnit(o.items?.[0]?.unit, lang)}) · {o.farmerName} ({o.farmerMobile})
                   </p>
                   {o.status === 'PENDING' && (
                     <button

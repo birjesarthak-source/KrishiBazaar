@@ -7,9 +7,11 @@ import { cropService } from '../shared/services/cropService';
 import { analyticsService } from '../shared/services/analyticsService';
 import { useGeolocation } from '../shared/hooks/useGeolocation';
 import { useAuth } from '../shared/hooks/useAuth';
+import { localizeCropName, localizeUnit } from '../i18n/localizeData';
 
 export default function AddCropPage({ showToast }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
@@ -306,10 +308,10 @@ export default function AddCropPage({ showToast }) {
               <div className="text-xs font-semibold text-agri-900 bg-agri-50 border border-agri-200 rounded-xl px-3.5 py-3 space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    {t('addCropPage.mandiBenchmark')} <span className="font-bold">{priceBounds.cropName}</span>: {t('addCropPage.min')}{' '}
+                    {t('addCropPage.mandiBenchmark')} <span className="font-bold">{localizeCropName(priceBounds.cropName, lang)}</span>: {t('addCropPage.min')}{' '}
                     <span className="font-bold">₹{priceBounds.min}</span> · {t('addCropPage.modal')}{' '}
                     <span className="font-bold text-agri-800">₹{priceBounds.modal}</span> · {t('addCropPage.max')}{' '}
-                    <span className="font-bold">₹{priceBounds.max}</span> /{priceBounds.unit}
+                    <span className="font-bold">₹{priceBounds.max}</span> /{localizeUnit(priceBounds.unit, lang)}
                   </span>
                 </div>
                 <p className="text-[11px] text-sage-600">
