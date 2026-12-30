@@ -679,7 +679,24 @@ export default function AnalyticsDashboardPage() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {(prices.cropSummaries || []).slice(0, 12).map((c) => {
+            {(() => {
+              const q = (mandiCommodity || '').trim().toLowerCase();
+              const all = prices.cropSummaries || [];
+              const filtered = q
+                ? all.filter((c) => {
+                    const en = (c.cropName || '').toLowerCase();
+                    const kn = (localizeCropName(c.cropName, 'kn') || '').toLowerCase();
+                    return en.includes(q) || kn.includes(q) || q.includes(en);
+                  })
+                : all.slice(0, 12);
+              if (q && filtered.length === 0) {
+                return (
+                  <div className="col-span-full bg-white rounded-3xl border border-line p-8 text-center text-sm text-sage-600">
+                    No matching mandi prices found for <strong>&ldquo;{mandiCommodity}&rdquo;</strong>. Click <strong>Sync Karnataka</strong> to fetch fresh AGMARKNET records.
+                  </div>
+                );
+              }
+              return filtered.map((c) => {
               const minKg = Math.round(Number(c.minPrice || 0) / 100);
               const maxKg = Math.max(minKg + 1, Math.round(Number(c.maxPrice || 0) / 100));
               const medKg = Number(c.medianPricePerKg ?? 0);
@@ -703,7 +720,7 @@ export default function AnalyticsDashboardPage() {
                   className="bg-white rounded-3xl border border-line p-5 shadow-card hover:shadow-editorial hover:-translate-y-0.5 transition-all duration-200 space-y-3.5"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <h4 className="font-display text-base font-bold text-charcoal leading-tight">
+                    <h4 className="font-display text-base font-bold text-charcoal leading-tight min-w-0 break-words">
                       {localizeCropName(c.cropName, lang)}
                     </h4>
                     <span
@@ -774,7 +791,8 @@ export default function AnalyticsDashboardPage() {
                   </p>
                 </div>
               );
-            })}
+              });
+            })()}
           </div>
 
           {/* Smooth Price Trend Chart */}

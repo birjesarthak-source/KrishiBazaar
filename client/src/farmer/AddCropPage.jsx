@@ -86,7 +86,7 @@ export default function AddCropPage({ showToast }) {
   const [categories, setCategories] = useState(['Vegetables', 'Fruits', 'Grains', 'Pulses', 'Spices', 'Oilseeds']);
   const [form, setForm] = useState({
     cropName: '',
-    categoryName: 'Vegetables',
+    categoryName: 'General',
     variety: '',
     quantityAvailable: '',
     unit: 'kg',
@@ -173,15 +173,42 @@ export default function AddCropPage({ showToast }) {
   };
 
   const priceBounds = useMemo(() => {
-    const crop = (form.cropName || '').trim().toLowerCase();
-    if (!crop || !priceSummaries.length) return null;
+    const rawCrop = (form.cropName || '').trim().toLowerCase();
+    if (!rawCrop || !priceSummaries.length) return null;
 
+    // Normalize repeated letters (e.g. "riice" -> "rice", "raddish" -> "radish")
+    const collapse = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(.)\1+/g, '$1');
+    const levenshtein = (a, b) => {
+      if (Math.abs(a.length - b.length) > 2) return 99;
+      const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+      for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          dp[i][j] = a[i - 1] === b[j - 1]
+            ? dp[i - 1][j - 1]
+            : 1 + Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]);
+        }
+      }
+      return dp[a.length][b.length];
+    };
+
+    const collapsedCrop = collapse(rawCrop);
     const match =
-      priceSummaries.find((s) => (s.cropName || '').toLowerCase() === crop) ||
+      priceSummaries.find((s) => (s.cropName || '').toLowerCase() === rawCrop) ||
       priceSummaries.find((s) => {
         const sc = (s.cropName || '').toLowerCase();
-        return sc.includes(crop) || crop.includes(sc);
-      });
+        return sc.includes(rawCrop) || rawCrop.includes(sc);
+      }) ||
+      priceSummaries.find((s) => {
+        const sc = collapse(s.cropName || '');
+        return sc && (sc === collapsedCrop || (collapsedCrop.length >= 3 && (sc.includes(collapsedCrop) || collapsedCrop.includes(sc))));
+      }) ||
+      (rawCrop.length >= 4
+        ? priceSummaries.find((s) => {
+            const base = (s.cropName || '').toLowerCase().split('(')[0].trim();
+            return base.length >= 3 && levenshtein(rawCrop, base) <= 1;
+          })
+        : null);
     if (!match) return null;
 
     const unit = (form.unit || 'kg').toLowerCase();
@@ -417,7 +444,7 @@ export default function AddCropPage({ showToast }) {
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="p-7 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.cropNameReq')}</label>
               <input
@@ -428,18 +455,6 @@ export default function AddCropPage({ showToast }) {
                 onChange={(e) => setForm({ ...form, cropName: e.target.value })}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.categoryReq')}</label>
-              <select
-                value={form.categoryName}
-                onChange={(e) => setForm({ ...form, categoryName: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
-              >
-                {categories.map((c) => (
-                  <option key={c} value={c}>{t(`common.categories.${c}`, c)}</option>
-                ))}
-              </select>
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.variety')}</label>
