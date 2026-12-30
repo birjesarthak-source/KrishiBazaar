@@ -7,11 +7,12 @@ export const analyticsService = {
     api.get('/api/analytics/prices', {
       params: district ? { district } : {},
     }),
-  getTrends: (crop, district) =>
+  getTrends: (crop, district, days = 30) =>
     api.get('/api/analytics/trends', {
       params: {
         crop: crop || undefined,
         district: district || undefined,
+        days: days || 30,
       },
     }),
   getRecommendations: (state, season, district) =>

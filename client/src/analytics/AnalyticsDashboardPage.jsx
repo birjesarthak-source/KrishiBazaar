@@ -162,8 +162,18 @@ export default function AnalyticsDashboardPage() {
   const [district, setDistrict] = useState(REGION_CONFIG.defaultDistrict);
   const [season, setSeason] = useState('');
   const [selectedCropTrend, setSelectedCropTrend] = useState('');
+  const [trendDays, setTrendDays] = useState(30);
   const [mandiCommodity, setMandiCommodity] = useState('');
   const [weatherRange, setWeatherRange] = useState('30d');
+  const [costCalc, setCostCalc] = useState({
+    seed: '3000',
+    fertilizer: '4500',
+    labour: '6000',
+    irrigation: '2000',
+    other: '1500',
+    expectedYieldKg: '1500',
+    expectedPricePerKg: '22',
+  });
 
   const [supply, setSupply] = useState(null);
   const [demand, setDemand] = useState(null);
@@ -252,10 +262,11 @@ export default function AnalyticsDashboardPage() {
     }
   };
 
-  const handleTrendFilter = async (crop) => {
+  const handleTrendFilter = async (crop, nextDays = trendDays) => {
     setSelectedCropTrend(crop);
+    setTrendDays(nextDays);
     try {
-      const res = await analyticsService.getTrends(crop, district);
+      const res = await analyticsService.getTrends(crop, district, nextDays);
       setTrends(res.data);
     } catch {
       // ignore
@@ -772,9 +783,25 @@ export default function AnalyticsDashboardPage() {
                     <h4 className="font-display text-base font-bold text-charcoal leading-tight">
                       {c.cropName}
                     </h4>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sage-500 shrink-0">
-                      <span className={`w-2 h-2 rounded-full ${isReliable ? 'bg-emerald-500' : 'bg-gold-400'}`} />
-                      {isReliable ? 'Reliable' : 'Good'}
+                    <span
+                      className={`inline-flex items-center gap-1 text-[10px] font-bold shrink-0 ${
+                        c.reliabilityLabel === 'Recent data'
+                          ? 'text-emerald-700'
+                          : c.reliabilityLabel === 'Stale data'
+                          ? 'text-rose-600'
+                          : 'text-amber-700'
+                      }`}
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          c.reliabilityLabel === 'Recent data'
+                            ? 'bg-emerald-500'
+                            : c.reliabilityLabel === 'Stale data'
+                            ? 'bg-rose-500'
+                            : 'bg-amber-400'
+                        }`}
+                      />
+                      {c.reliabilityLabel || (isReliable ? 'Recent data' : 'Limited data')}
                     </span>
                   </div>
 
@@ -839,21 +866,37 @@ export default function AnalyticsDashboardPage() {
                   </span>
                 </div>
                 <p className="text-xs text-sage-500">
-                  Live APMC modal price (₹/kg) with smoothed EMA trend curve • Auto-syncs every 5 min.
+                  Unique daily APMC modal price (₹/kg) with smoothed EMA trend curve • Grouped by market date.
                 </p>
               </div>
-              <select
-                value={selectedCropTrend}
-                onChange={(e) => handleTrendFilter(e.target.value)}
-                className="bg-cream border border-line rounded-2xl px-4 py-2 text-xs font-bold text-charcoal focus:outline-none focus:border-agri-700"
-              >
-                <option value="">All Karnataka Crops</option>
-                {(prices.cropSummaries || []).map((c) => (
-                  <option key={c.cropName} value={c.cropName}>
-                    {c.cropName}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex bg-cream border border-line rounded-xl p-1 gap-1">
+                  {[7, 30, 90].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => handleTrendFilter(selectedCropTrend, d)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                        trendDays === d ? 'bg-agri-900 text-ivory' : 'text-sage-600 hover:text-charcoal'
+                      }`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+                <select
+                  value={selectedCropTrend}
+                  onChange={(e) => handleTrendFilter(e.target.value, trendDays)}
+                  className="bg-cream border border-line rounded-2xl px-4 py-2 text-xs font-bold text-charcoal focus:outline-none focus:border-agri-700"
+                >
+                  <option value="">All Karnataka Crops</option>
+                  {(prices.cropSummaries || []).map((c) => (
+                    <option key={c.cropName} value={c.cropName}>
+                      {c.cropName}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="h-72">
@@ -1183,6 +1226,71 @@ export default function AnalyticsDashboardPage() {
               );
             })}
           </div>
+
+          {/* Interactive Cultivation Cost & Estimated Profit Calculator */}
+          {(() => {
+            const totalCost =
+              (Number(costCalc.seed) || 0) +
+              (Number(costCalc.fertilizer) || 0) +
+              (Number(costCalc.labour) || 0) +
+              (Number(costCalc.irrigation) || 0) +
+              (Number(costCalc.other) || 0);
+            const expectedRevenue =
+              (Number(costCalc.expectedYieldKg) || 0) * (Number(costCalc.expectedPricePerKg) || 0);
+            const estimatedProfit = expectedRevenue - totalCost;
+            return (
+              <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card space-y-4">
+                <div>
+                  <h3 className="font-display text-xl font-semibold text-charcoal">
+                    Cultivation Cost &amp; Estimated Profit Calculator
+                  </h3>
+                  <p className="text-xs text-sage-500 mt-0.5">
+                    Enter your expected expenses and yield to estimate net profit. Actual profit depends on yield, quality, weather, and future market prices.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                  {[
+                    { key: 'seed', label: 'Seed (₹)' },
+                    { key: 'fertilizer', label: 'Fertilizer (₹)' },
+                    { key: 'labour', label: 'Labour (₹)' },
+                    { key: 'irrigation', label: 'Irrigation (₹)' },
+                    { key: 'other', label: 'Other (₹)' },
+                    { key: 'expectedYieldKg', label: 'Yield (kg)' },
+                    { key: 'expectedPricePerKg', label: 'Sell ₹/kg' },
+                  ].map((f) => (
+                    <div key={f.key}>
+                      <label className="block text-[10px] font-bold text-sage-500 uppercase mb-1">
+                        {f.label}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={costCalc[f.key]}
+                        onChange={(e) => setCostCalc((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                        className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-bold text-charcoal focus:outline-none focus:border-agri-700"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  <div className="rounded-2xl bg-sand/70 border border-line px-4 py-3">
+                    <p className="text-[10px] font-bold uppercase text-sage-500">Total Cultivation Cost</p>
+                    <p className="font-display text-xl font-bold text-charcoal">₹{Math.round(totalCost).toLocaleString('en-IN')}</p>
+                  </div>
+                  <div className="rounded-2xl bg-agri-50 border border-agri-200 px-4 py-3">
+                    <p className="text-[10px] font-bold uppercase text-agri-700">Estimated Revenue</p>
+                    <p className="font-display text-xl font-bold text-agri-900">₹{Math.round(expectedRevenue).toLocaleString('en-IN')}</p>
+                  </div>
+                  <div className={`rounded-2xl border px-4 py-3 ${estimatedProfit >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
+                    <p className={`text-[10px] font-bold uppercase ${estimatedProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>Estimated Profit</p>
+                    <p className={`font-display text-xl font-bold ${estimatedProfit >= 0 ? 'text-emerald-900' : 'text-rose-900'}`}>
+                      {estimatedProfit >= 0 ? '' : '-'}₹{Math.abs(Math.round(estimatedProfit)).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           <p className="text-[11px] text-sage-400 text-center px-4">
             Insights are informational only. Always check local soil health, water supply, and seed costs before sowing.

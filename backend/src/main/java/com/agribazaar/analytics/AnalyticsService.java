@@ -244,35 +244,45 @@ public class AnalyticsService {
                     BigDecimal stateMedian = stateMedianByCrop.getOrDefault(entry.getKey(), median);
                     BigDecimal stateMedianPerKg = stateMedian.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
-                    MarketPrice latest = rows.get(rows.size() - 1);
+                    // Pick the most recent APMC row (preferring district match, closest to median modal price)
+                    // instead of blindly taking the last row (which previously favored Bangarapet).
+                    MarketPrice representative = rows.stream()
+                            .sorted(Comparator
+                                    .comparing(MarketPrice::getPriceDate, Comparator.nullsLast(Comparator.reverseOrder()))
+                                    .thenComparing(m -> m.getAvgPrice().subtract(median).abs()))
+                            .findFirst()
+                            .orElse(rows.get(0));
                     long distinctMarkets = rows.stream().map(MarketPrice::getMarketName).distinct().count();
+                    long ageDays = representative.getPriceDate() != null
+                            ? java.time.temporal.ChronoUnit.DAYS.between(representative.getPriceDate(), LocalDate.now())
+                            : 999;
+                    String reliabilityLabel = (distinctMarkets == 0)
+                            ? "No matching data"
+                            : (ageDays > 7)
+                                ? "Stale data"
+                                : (ageDays <= 2 && distinctMarkets >= 3)
+                                    ? "Recent data"
+                                    : "Limited data";
 
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("cropName", entry.getKey());
                     item.put("avgPrice", avg);
                     item.put("medianPrice", median);
                     item.put("medianPricePerKg", medianPerKg);
-                    item.put("retailPricePerKg", retailPricePerKg);
-                    item.put("retailPriceQtl", retailPriceQtl);
-                    item.put("retailMarkupPct", retailMarkupPct);
-                    item.put("recommendedFarmerMinPerKg", medianPerKg);
-                    item.put("recommendedFarmerMaxPerKg", retailPricePerKg);
-                    item.put("recommendedFarmerOptimalPerKg", farmerOptimalPerKg);
-                    item.put("estimatedFarmerProfitGainPct", farmerProfitPct);
-                    item.put("retailMethod", "Estimated Retail (Mandi + " + retailMarkupPct.stripTrailingZeros().toPlainString() + "% supply-chain markup)");
-                    item.put("stateMedianPricePerKg", stateMedianPerKg);
                     item.put("priceScope", hasDistrictMatches ? "DISTRICT" : "STATE_FALLBACK");
                     item.put("priceMethod", "IQR-Trimmed Median");
+                    item.put("reliabilityLabel", reliabilityLabel);
+                    item.put("ageDays", ageDays);
                     item.put("district", requestedDistrict != null ? requestedDistrict : defaultState);
                     item.put("minPrice", min);
                     item.put("maxPrice", max);
                     item.put("marketCount", distinctMarkets);
                     item.put("sampleCount", rows.size());
-                    item.put("unit", latest.getUnit());
-                    item.put("latestMarket", latest.getMarketName() + ", " + latest.getState());
-                    item.put("latestDate", latest.getPriceDate());
-                    item.put("dataSource", latest.getDataSource());
-                    item.put("isDemoData", latest.isDemoData());
+                    item.put("unit", representative.getUnit());
+                    item.put("latestMarket", representative.getMarketName() + ", " + representative.getState());
+                    item.put("latestDate", representative.getPriceDate());
+                    item.put("dataSource", representative.getDataSource());
+                    item.put("isDemoData", representative.isDemoData());
                     item.put("trendDirection", computeTrendDirection(rows));
                     return item;
                 })
@@ -301,10 +311,14 @@ public class AnalyticsService {
     }
 
     public Map<String, Object> getPriceTrends(String cropName) {
-        return getPriceTrends(cropName, null);
+        return getPriceTrends(cropName, null, 30);
     }
 
     public Map<String, Object> getPriceTrends(String cropName, String district) {
+        return getPriceTrends(cropName, district, 30);
+    }
+
+    public Map<String, Object> getPriceTrends(String cropName, String district, int days) {
         List<MarketPrice> records = getFilteredValidMarketPrices();
         String requestedDistrict = (district != null && !district.isBlank()) ? district.trim() : null;
         if (requestedDistrict != null) {
@@ -322,27 +336,51 @@ public class AnalyticsService {
                     .toList();
         }
 
-        // Compute Exponential Moving Average (alpha = 0.35) for smoother, more accurate trend curves
+        int safeDays = (days == 7 || days == 30 || days == 90) ? days : 30;
+        LocalDate cutoff = LocalDate.now().minusDays(safeDays);
+        List<MarketPrice> windowRecords = records.stream()
+                .filter(r -> r.getPriceDate() != null && !r.getPriceDate().isBefore(cutoff))
+                .toList();
+        if (!windowRecords.isEmpty()) {
+            records = windowRecords;
+        }
+
+        // Group strictly by price_date so the trend chart NEVER repeats the same date!
+        Map<LocalDate, List<MarketPrice>> byDate = new TreeMap<>();
+        for (MarketPrice r : records) {
+            if (r.getPriceDate() == null) continue;
+            byDate.computeIfAbsent(r.getPriceDate(), k -> new ArrayList<>()).add(r);
+        }
+
         double alpha = 0.35;
         double ema = -1;
         List<Map<String, Object>> points = new ArrayList<>();
-        for (MarketPrice r : records) {
-            BigDecimal kg = r.getAvgPrice().divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-            double val = kg.doubleValue();
+        for (Map.Entry<LocalDate, List<MarketPrice>> entry : byDate.entrySet()) {
+            List<MarketPrice> dayRows = entry.getValue();
+            List<BigDecimal> modals = dayRows.stream().map(MarketPrice::getAvgPrice).sorted().toList();
+            List<BigDecimal> trimmed = trimOutliersIqr(modals);
+            BigDecimal medianQtl = computeMedian(trimmed);
+            BigDecimal minQtl = dayRows.stream().map(MarketPrice::getMinPrice).min(BigDecimal::compareTo).orElse(medianQtl);
+            BigDecimal maxQtl = dayRows.stream().map(MarketPrice::getMaxPrice).max(BigDecimal::compareTo).orElse(medianQtl);
+            BigDecimal medianKg = medianQtl.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            BigDecimal minKg = minQtl.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            BigDecimal maxKg = maxQtl.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+            double val = medianKg.doubleValue();
             ema = (ema < 0) ? val : (alpha * val + (1 - alpha) * ema);
 
             Map<String, Object> p = new LinkedHashMap<>();
-            p.put("cropName", r.getCropName());
-            p.put("marketName", r.getMarketName());
-            p.put("state", r.getState());
-            p.put("date", r.getPriceDate().toString());
-            p.put("minPrice", r.getMinPrice());
-            p.put("avgPrice", r.getAvgPrice());
-            p.put("avgPricePerKg", kg);
+            p.put("date", entry.getKey().toString());
+            p.put("minPrice", minQtl);
+            p.put("avgPrice", medianQtl);
+            p.put("maxPrice", maxQtl);
+            p.put("minPricePerKg", minKg);
+            p.put("avgPricePerKg", medianKg);
+            p.put("maxPricePerKg", maxKg);
             p.put("emaPricePerKg", BigDecimal.valueOf(ema).setScale(2, RoundingMode.HALF_UP));
-            p.put("maxPrice", r.getMaxPrice());
-            p.put("isDemoData", r.isDemoData());
-            p.put("dataSource", r.getDataSource());
+            p.put("marketCount", dayRows.stream().map(MarketPrice::getMarketName).distinct().count());
+            p.put("observationCount", dayRows.size());
+            p.put("isDemoData", dayRows.stream().allMatch(MarketPrice::isDemoData));
             points.add(p);
         }
 
@@ -350,7 +388,8 @@ public class AnalyticsService {
         res.put("regionScope", defaultState);
         res.put("district", requestedDistrict != null ? requestedDistrict : "All Districts");
         res.put("cropFilter", cropName != null ? cropName : "ALL");
-        res.put("distinctDates", records.stream().map(MarketPrice::getPriceDate).distinct().count());
+        res.put("days", safeDays);
+        res.put("distinctDates", points.size());
         res.put("points", points);
         return res;
     }

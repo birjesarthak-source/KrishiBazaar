@@ -48,8 +48,9 @@ public class AnalyticsController {
     @GetMapping("/trends")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getTrends(
             @RequestParam(required = false) String crop,
-            @RequestParam(required = false) String district) {
-        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getPriceTrends(crop, district)));
+            @RequestParam(required = false) String district,
+            @RequestParam(required = false, defaultValue = "30") int days) {
+        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getPriceTrends(crop, district, days)));
     }
 
     @GetMapping("/recommendations")
