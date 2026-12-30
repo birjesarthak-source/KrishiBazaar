@@ -401,6 +401,9 @@ export default function AnalyticsDashboardPage() {
                 className="bg-transparent text-ivory text-xs sm:text-sm font-bold focus:outline-none cursor-pointer pr-1"
                 aria-label="Select Karnataka district"
               >
+                <option value="" className="text-charcoal bg-ivory">
+                  All Karnataka (Statewide)
+                </option>
                 {districts.map((d) => (
                   <option key={d} value={d} className="text-charcoal bg-ivory">
                     {d}
@@ -1207,7 +1210,7 @@ export default function AnalyticsDashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-3xl border border-line p-4 shadow-card">
             <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-charcoal">
               <MapPin className="w-4 h-4 text-terracotta-500" />
-              <span>Suggestions for <span className="text-agri-800">{district}, Karnataka</span></span>
+              <span>Suggestions for <span className="text-agri-800">{district || 'Karnataka'}, Karnataka</span></span>
               {recommendations.agroZone && (
                 <span className="px-2.5 py-0.5 rounded-full bg-agri-50 border border-agri-200 text-agri-900 text-[11px] font-semibold">
                   {recommendations.agroZone}
