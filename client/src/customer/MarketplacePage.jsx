@@ -15,7 +15,7 @@ import ErrorMessage from '../shared/components/ErrorMessage';
 
 const INITIAL_FILTERS = {
   category: 'All',
-  state: REGION_CONFIG.state,
+  state: '',
   district: '',
   minPrice: '',
   maxPrice: '',
@@ -36,7 +36,7 @@ export default function MarketplacePage({ showToast }) {
   const [filters, setFilters] = useState({
     ...INITIAL_FILTERS,
     category: searchParams.get('category') || 'All',
-    state: searchParams.get('state') || REGION_CONFIG.state,
+    state: searchParams.get('state') || '',
   });
   const [coords, setCoords] = useState(null);
 

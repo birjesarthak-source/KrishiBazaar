@@ -360,28 +360,23 @@ public class FarmerService {
                         ? req.getCultivationType().trim().toUpperCase()
                         : "CONVENTIONAL"
         );
-        listing.setDescription(req.getDescription() != null ? req.getDescription().trim() : "");
+        String cleanDesc = req.getDescription() != null ? req.getDescription().trim() : "";
+        if (cleanDesc.length() > 180) {
+            throw new BadRequestException("Description cannot exceed 180 characters.");
+        }
+        listing.setDescription(cleanDesc);
 
-        String fallbackAddress = (farmer.getFarmAddress() != null && !farmer.getFarmAddress().isBlank())
-                ? farmer.getFarmAddress().trim()
-                : String.join(", ",
-                        java.util.stream.Stream.of(farmer.getVillage(), farmer.getDistrict(), farmer.getState())
-                                .filter(s -> s != null && !s.isBlank())
-                                .toList());
-        listing.setPickupAddress(
-                (req.getPickupAddress() != null && !req.getPickupAddress().isBlank())
-                        ? req.getPickupAddress().trim()
-                        : (fallbackAddress.isBlank() ? "Farm pickup" : fallbackAddress)
-        );
+        String cleanAddress = req.getPickupAddress() != null ? req.getPickupAddress().trim() : "";
+        if (cleanAddress.isBlank()) {
+            throw new BadRequestException("Pickup address is required.");
+        }
+        listing.setPickupAddress(cleanAddress);
 
-        String fallbackPhone = (farmer.getUser() != null && farmer.getUser().getMobileNumber() != null && !farmer.getUser().getMobileNumber().isBlank())
-                ? farmer.getUser().getMobileNumber().trim()
-                : "On request";
-        listing.setContactPhone(
-                (req.getContactPhone() != null && !req.getContactPhone().isBlank())
-                        ? req.getContactPhone().trim()
-                        : fallbackPhone
-        );
+        String cleanPhone = req.getContactPhone() != null ? req.getContactPhone().trim() : "";
+        if (!cleanPhone.matches("^[6-9]\\d{9}$")) {
+            throw new BadRequestException("Mobile number must be a valid 10-digit Indian number.");
+        }
+        listing.setContactPhone(cleanPhone);
         listing.setLatitude(req.getLatitude() != null ? req.getLatitude() : farmer.getLatitude());
         listing.setLongitude(req.getLongitude() != null ? req.getLongitude() : farmer.getLongitude());
         if (req.getStatus() != null && !req.getStatus().isBlank()) {

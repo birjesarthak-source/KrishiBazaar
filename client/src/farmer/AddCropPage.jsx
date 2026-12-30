@@ -298,6 +298,25 @@ export default function AddCropPage({ showToast }) {
       showToast(msg, 'error');
       return;
     }
+    if ((form.description || '').trim().length > 180) {
+      const msg = 'Description cannot exceed 180 characters.';
+      setSubmitError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    if (!form.pickupAddress || !form.pickupAddress.trim()) {
+      const msg = 'Pickup address is required.';
+      setSubmitError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    const cleanPhone = (form.contactPhone || '').trim();
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      const msg = 'Mobile number is required and must be a valid 10-digit Indian number (11-digit or invalid numbers are not allowed).';
+      setSubmitError(msg);
+      showToast(msg, 'error');
+      return;
+    }
     if (isBelowMin) {
       setShowBelowMinModal(true);
       return;
@@ -502,9 +521,15 @@ export default function AddCropPage({ showToast }) {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.description')}</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-slate-700 uppercase">{t('addCropPage.description')}</label>
+              <span className={`text-[11px] font-bold ${(form.description || '').length > 180 ? 'text-red-600' : 'text-sage-500'}`}>
+                {(form.description || '').length} / 180
+              </span>
+            </div>
             <textarea
               rows="3"
+              maxLength={180}
               placeholder={t('addCropPage.descriptionPlaceholder')}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -514,24 +539,36 @@ export default function AddCropPage({ showToast }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.pickupAddress')}</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.pickupAddress')} *</label>
               <input
                 type="text"
-                placeholder={t('addCropPage.pickupAddressPlaceholder')}
+                required
+                placeholder="Enter full pickup address"
                 value={form.pickupAddress}
                 onChange={(e) => setForm({ ...form, pickupAddress: e.target.value })}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.contactPhone')}</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('addCropPage.contactPhone')} *</label>
               <input
                 type="tel"
-                placeholder={t('addCropPage.contactPhonePlaceholder')}
+                required
+                inputMode="numeric"
+                placeholder="10-digit mobile number"
                 value={form.contactPhone}
                 onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"
+                className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-sm ${
+                  form.contactPhone && !/^[6-9]\d{9}$/.test(form.contactPhone.trim())
+                    ? 'border-red-400 bg-red-50'
+                    : 'border-slate-200'
+                }`}
               />
+              {form.contactPhone && !/^[6-9]\d{9}$/.test(form.contactPhone.trim()) && (
+                <p className="text-[11px] font-semibold text-red-600 mt-1">
+                  Enter a valid 10-digit Indian mobile number (starting with 6–9).
+                </p>
+              )}
             </div>
           </div>
 

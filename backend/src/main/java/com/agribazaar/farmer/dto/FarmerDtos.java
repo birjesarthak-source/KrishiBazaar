@@ -3,6 +3,8 @@ package com.agribazaar.farmer.dto;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -93,8 +95,12 @@ public class FarmerDtos {
         private LocalDate harvestDate;
         private LocalDate expectedAvailabilityDate;
         private String cultivationType = "CONVENTIONAL";
+        @Size(max = 180, message = "Description cannot exceed 180 characters")
         private String description;
+        @NotBlank(message = "Pickup address is required")
         private String pickupAddress;
+        @NotBlank(message = "Mobile number is required")
+        @Pattern(regexp = "^[6-9]\\d{9}$", message = "Mobile number must be a valid 10-digit Indian number")
         private String contactPhone;
         private Double latitude;
         private Double longitude;
