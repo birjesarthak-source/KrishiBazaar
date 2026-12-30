@@ -18,6 +18,7 @@ const CustomerDashboardPage = lazy(() => import('./customer/CustomerDashboardPag
 const FarmerDashboardPage = lazy(() => import('./farmer/FarmerDashboardPage'));
 const AddCropPage = lazy(() => import('./farmer/AddCropPage'));
 const ManageCropsPage = lazy(() => import('./farmer/ManageCropsPage'));
+const RtcVerificationPage = lazy(() => import('./farmer/RtcVerificationPage'));
 const AnalyticsDashboardPage = lazy(() => import('./analytics/AnalyticsDashboardPage'));
 const AdminDashboardPage = lazy(() => import('./admin/AdminDashboardPage'));
 
@@ -109,6 +110,14 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRole="FARMER">
                     <ManageCropsPage showToast={showToast} />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/farmer/rtc-verification"
+                element={
+                  <ProtectedRoute allowedRole="FARMER">
+                    <RtcVerificationPage showToast={showToast} />
                   </ProtectedRoute>
                 }
               />

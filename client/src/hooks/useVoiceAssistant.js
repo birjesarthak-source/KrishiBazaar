@@ -19,6 +19,8 @@ import {
   resetConversationId,
   sendAssistantCommand,
 } from '../services/voice/voiceAssistantService';
+import { rtcService } from '../shared/services/rtcService';
+import i18n from '../i18n';
 
 export const VOICE_STATES = {
   IDLE: 'IDLE',
@@ -173,6 +175,87 @@ export function useVoiceAssistant() {
       setMessages((prev) => [...prev, userMsg]);
 
       try {
+        const lower = text.toLowerCase();
+
+        // 1. Bilingual app + voice language switching command
+        if (
+          lower.includes('kannada') ||
+          text.includes('ಕನ್ನಡ') ||
+          lower.includes('change language to kn')
+        ) {
+          changeLanguage('kn-IN');
+          await i18n.changeLanguage('kn');
+          try { localStorage.setItem('kb_lang', 'kn'); } catch {}
+          const reply = 'ಭಾಷೆಯನ್ನು ಕನ್ನಡಕ್ಕೆ ಬದಲಾಯಿಸಲಾಗಿದೆ.';
+          setMessages((prev) => [...prev, {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: reply,
+            language: 'kn-IN',
+            timestamp: new Date().toISOString(),
+          }]);
+          if (autoSpeak) await playMessageAudio(reply, 'kn-IN');
+          else setVoiceState(VOICE_STATES.IDLE);
+          return;
+        }
+
+        if (lower.includes('english') && (lower.includes('language') || lower.includes('switch') || lower.includes('change'))) {
+          changeLanguage('en-IN');
+          await i18n.changeLanguage('en');
+          try { localStorage.setItem('kb_lang', 'en'); } catch {}
+          const reply = 'Language switched to English.';
+          setMessages((prev) => [...prev, {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: reply,
+            language: 'en-IN',
+            timestamp: new Date().toISOString(),
+          }]);
+          if (autoSpeak) await playMessageAudio(reply, 'en-IN');
+          else setVoiceState(VOICE_STATES.IDLE);
+          return;
+        }
+
+        // 2. RTC Verification navigation & live status readout
+        if (lower.includes('rtc') || lower.includes('pahani') || text.includes('ಪಹಣಿ') || lower.includes('land verification')) {
+          let reply = languageCode === 'kn-IN'
+            ? 'RTC ದಾಖಲೆ ಪರಿಶೀಲನೆ ಪುಟವನ್ನು ತೆರೆಯುತ್ತಿದ್ದೇನೆ.'
+            : 'Opening RTC land document verification.';
+          try {
+            const rtcRes = await rtcService.getMyStatus();
+            const latest = rtcRes?.data?.latestApplication;
+            if (latest) {
+              if (latest.status === 'REJECTED') {
+                reply = languageCode === 'kn-IN'
+                  ? `ನಿಮ್ಮ RTC ದಾಖಲೆ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ. ಕಾರಣ: ${latest.rejectionReason || latest.adminComments}. ದಯವಿಟ್ಟು ಸ್ಪಷ್ಟ ದಾಖಲೆಯನ್ನು ಮರು-ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.`
+                  : `Your RTC document was rejected because: ${latest.rejectionReason || latest.adminComments}. Please upload a clearer document.`;
+              } else if (latest.status === 'APPROVED') {
+                reply = languageCode === 'kn-IN'
+                  ? 'ನಿಮ್ಮ RTC ದಾಖಲೆ ಅನುಮೋದಿಸಲಾಗಿದೆ.'
+                  : 'Your RTC land document is verified and approved.';
+              } else {
+                reply = languageCode === 'kn-IN'
+                  ? 'ನಿಮ್ಮ RTC ದಾಖಲೆ ಸಲ್ಲಿಕೆಯಾಗಿದೆ ಮತ್ತು ನಿರ್ವಾಹಕರ ಪರಿಶೀಲನೆಗೆ ಕಾಯುತ್ತಿದೆ.'
+                  : 'Your RTC document is submitted and waiting for admin verification.';
+              }
+            }
+          } catch {
+            // Fall back to navigating directly
+          }
+          setMessages((prev) => [...prev, {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: reply,
+            language: languageCode,
+            navigationPath: '/farmer/rtc-verification',
+            timestamp: new Date().toISOString(),
+          }]);
+          navigate('/farmer/rtc-verification');
+          if (autoSpeak) await playMessageAudio(reply, languageCode);
+          else setVoiceState(VOICE_STATES.IDLE);
+          return;
+        }
+
         const result = await sendAssistantCommand({
           message: text,
           language: languageCode,

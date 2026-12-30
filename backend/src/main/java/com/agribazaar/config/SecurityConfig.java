@@ -74,9 +74,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/assistant/history").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/crops/**", "/uploads/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/farmers/**").hasRole("FARMER")
+                        .requestMatchers("/api/farmers/**", "/api/rtc/**").hasRole("FARMER")
                         .requestMatchers("/api/customers/**").hasRole("CUSTOMER")
-                        .requestMatchers("/api/enquiries/**", "/api/orders/**", "/api/notifications/**").authenticated()
+                        .requestMatchers("/api/enquiries/**", "/api/orders/**", "/api/notifications/**", "/api/user/**").authenticated()
                         .anyRequest().permitAll()
                 )
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);

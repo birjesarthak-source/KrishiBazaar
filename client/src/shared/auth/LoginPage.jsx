@@ -4,6 +4,7 @@ import { ArrowRight, KeyRound, Sprout, ShoppingBag, ShieldCheck, Mail, Loader2 }
 import { authService } from '../services/authService';
 import { useAuth } from '../hooks/useAuth';
 import { KrishiMark } from '../components/KrishiLogo';
+import LanguageToggle from '../components/LanguageToggle';
 import {
   isSupabaseConfigured,
   isValidEmail,
@@ -158,6 +159,9 @@ export default function LoginPage({ showToast }) {
 
   return (
     <div className="max-w-md mx-auto px-4 py-14">
+      <div className="flex justify-end mb-3">
+        <LanguageToggle />
+      </div>
       <div className="bg-white rounded-3xl border border-line p-7 sm:p-9 shadow-editorial space-y-6">
         <div className="text-center space-y-2">
           <div className="flex justify-center">

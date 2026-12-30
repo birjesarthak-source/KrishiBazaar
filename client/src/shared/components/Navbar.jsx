@@ -10,11 +10,14 @@ import {
   LayoutDashboard,
   Home,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import KrishiLogo from './KrishiLogo';
 import NotificationBell from './NotificationBell';
+import LanguageToggle from './LanguageToggle';
 
 export default function Navbar({ onToggleVoice, voiceOpen }) {
+  const { t } = useTranslation();
   const { user, isAuthenticated, isFarmer, isCustomer, isAdmin, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
@@ -43,33 +46,39 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
         {/* Refined Desktop Navigation */}
         <nav className="hidden lg:flex items-center gap-1 p-1 rounded-full bg-white/70 border border-line" aria-label="Main navigation">
           <NavLink to="/" end className={navLinkClass}>
-            <Home className="w-3.5 h-3.5" /> Home
+            <Home className="w-3.5 h-3.5" /> {t('home')}
           </NavLink>
           <NavLink to="/marketplace" className={navLinkClass}>
-            <ShoppingBag className="w-3.5 h-3.5" /> Marketplace
+            <ShoppingBag className="w-3.5 h-3.5" /> {t('marketplace')}
           </NavLink>
           <NavLink to="/analytics" className={navLinkClass}>
-            <BarChart3 className="w-3.5 h-3.5" /> Insights
+            <BarChart3 className="w-3.5 h-3.5" /> {t('marketInsights')}
           </NavLink>
           {isFarmer && (
-            <NavLink to="/farmer/dashboard" className={navLinkClass}>
-              <LayoutDashboard className="w-3.5 h-3.5" /> Farmer Studio
-            </NavLink>
+            <>
+              <NavLink to="/farmer/dashboard" className={navLinkClass}>
+                <LayoutDashboard className="w-3.5 h-3.5" /> {t('farmerStudio')}
+              </NavLink>
+              <NavLink to="/farmer/rtc-verification" className={navLinkClass}>
+                {t('rtcVerification')}
+              </NavLink>
+            </>
           )}
           {isCustomer && (
             <NavLink to="/customer/dashboard" className={navLinkClass}>
-              <LayoutDashboard className="w-3.5 h-3.5" /> My Orders
+              <LayoutDashboard className="w-3.5 h-3.5" /> {t('myOrders')}
             </NavLink>
           )}
           {isAdmin && (
             <NavLink to="/admin/dashboard" className={navLinkClass}>
-              <LayoutDashboard className="w-3.5 h-3.5" /> Admin Verify
+              <LayoutDashboard className="w-3.5 h-3.5" /> {t('admin')}
             </NavLink>
           )}
         </nav>
 
         {/* Right Controls */}
         <div className="flex items-center gap-2">
+          <LanguageToggle className="hidden md:inline-flex" />
           <button
             type="button"
             onClick={onToggleVoice}
@@ -82,7 +91,7 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
             aria-pressed={voiceOpen}
           >
             <Mic className={`w-3.5 h-3.5 ${voiceOpen ? 'text-ivory' : 'text-terracotta-600'}`} />
-            <span className="hidden sm:inline">Voice</span>
+            <span className="hidden sm:inline">{t('voice')}</span>
           </button>
 
           {isAuthenticated ? (
@@ -152,10 +161,18 @@ export default function Navbar({ onToggleVoice, voiceOpen }) {
             Market Insights
           </Link>
           {isFarmer && (
-            <Link to="/farmer/dashboard" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-agri-900 bg-agri-100">
-              Farmer Studio
-            </Link>
+            <>
+              <Link to="/farmer/dashboard" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-agri-900 bg-agri-100">
+                {t('farmerStudio')}
+              </Link>
+              <Link to="/farmer/rtc-verification" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-charcoal hover:bg-sand">
+                {t('rtcVerification')}
+              </Link>
+            </>
           )}
+          <div className="pt-2 px-2">
+            <LanguageToggle />
+          </div>
           {isCustomer && (
             <Link to="/customer/dashboard" onClick={() => setMobileOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-agri-900 bg-agri-100">
               My Orders & Saved

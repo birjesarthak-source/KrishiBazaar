@@ -126,6 +126,12 @@ export default function FarmerDashboardPage({ showToast }) {
             <ListChecks className="w-4 h-4" /> Manage
           </Link>
           <Link
+            to="/farmer/rtc-verification"
+            className="bg-white/10 hover:bg-white/20 border border-white/20 text-ivory font-semibold px-4 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5 transition-colors"
+          >
+            RTC Verification
+          </Link>
+          <Link
             to="/analytics"
             className="bg-white/10 hover:bg-white/20 border border-white/20 text-gold-300 font-semibold px-4 py-2.5 rounded-full text-sm inline-flex items-center gap-1.5 transition-colors"
           >

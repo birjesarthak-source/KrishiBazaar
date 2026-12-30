@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { supabase, isSupabaseConfigured, signOutSupabase } from '../../supabase/supabaseClient';
 import { authService } from '../services/authService';
+import api from '../services/api';
+import i18n from '../../i18n';
 
 const AuthContext = createContext(null);
 
@@ -22,6 +24,13 @@ export function AuthProvider({ children }) {
     localStorage.setItem('kb_user', JSON.stringify(authData.user));
     setToken(authData.token);
     setUser(authData.user);
+    api.get('/api/user/language').then((res) => {
+      const lang = res?.data?.language;
+      if (lang === 'en' || lang === 'kn') {
+        i18n.changeLanguage(lang);
+        localStorage.setItem('kb_lang', lang);
+      }
+    }).catch(() => {});
   }, []);
 
   const updateUserSummary = useCallback((partial) => {

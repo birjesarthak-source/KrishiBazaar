@@ -13,6 +13,7 @@ import {
   verifyEmailOtp,
 } from '../../supabase/supabaseClient';
 import EmailOtpVerification from './EmailOtpVerification';
+import LanguageToggle from '../components/LanguageToggle';
 
 const RTC_ALLOWED_EXT = ['.pdf', '.jpg', '.jpeg', '.png'];
 const RTC_ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
@@ -244,16 +245,19 @@ export default function FarmerRegisterPage({ showToast }) {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
       <div className="bg-white rounded-3xl border border-slate-200 p-7 sm:p-9 shadow-xl space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-agri-100 text-agri-700 flex items-center justify-center">
-            <Sprout className="w-6 h-6" />
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-agri-100 text-agri-700 flex items-center justify-center">
+              <Sprout className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-black text-slate-900">Farmer Registration</h2>
+              <p className="text-xs text-slate-500">
+                Create your direct seller account with Email OTP verification
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-2xl font-black text-slate-900">Farmer Registration</h2>
-            <p className="text-xs text-slate-500">
-              Create your direct seller account with Email OTP verification
-            </p>
-          </div>
+          <LanguageToggle />
         </div>
 
         <form onSubmit={handleSendOtpStep} className="space-y-5">
