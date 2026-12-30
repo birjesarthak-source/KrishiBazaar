@@ -46,19 +46,25 @@ export function maskEmail(email) {
   return `${local[0]}${'*'.repeat(Math.min(local.length - 2, 5))}${local[local.length - 1]}@${domain}`;
 }
 
-export function formatSupabaseOtpError(err) {
+export function formatSupabaseOtpError(err, context = 'verify') {
   const msg = (err?.message || '').toLowerCase();
   if (err?.status === 429 || msg.includes('rate limit') || msg.includes('too many') || msg.includes('security purposes')) {
     return 'Too many OTP requests. Please wait a minute before trying again.';
+  }
+  if (msg.includes('signups not allowed') || msg.includes('user not found')) {
+    return 'No verified KrishiBazaar account found for this email. Please register first.';
+  }
+  if (context === 'send') {
+    if (msg.includes('email') && msg.includes('invalid')) {
+      return 'Please enter a valid registered email address.';
+    }
+    return err?.message || 'Could not send OTP to this email. Please try again.';
   }
   if (msg.includes('expired')) {
     return 'This verification code has expired. Please request a new OTP.';
   }
   if (msg.includes('invalid') || msg.includes('token') || msg.includes('otp')) {
     return 'Invalid 6-digit verification code. Please check the code and try again.';
-  }
-  if (msg.includes('signups not allowed') || msg.includes('user not found')) {
-    return 'No verified KrishiBazaar account found for this email. Please register first.';
   }
   return err?.message || 'Unable to complete email verification. Please try again.';
 }
@@ -89,7 +95,7 @@ export async function sendRegistrationEmailOtp(email, metadata = {}) {
   });
 
   if (error) {
-    throw new Error(formatSupabaseOtpError(error));
+    throw new Error(formatSupabaseOtpError(error, 'send'));
   }
   return { email: cleanEmail };
 }
@@ -113,7 +119,7 @@ export async function sendLoginEmailOtp(email) {
   });
 
   if (error) {
-    throw new Error(formatSupabaseOtpError(error));
+    throw new Error(formatSupabaseOtpError(error, 'send'));
   }
   return { email: cleanEmail };
 }
@@ -140,7 +146,7 @@ export async function resendEmailOtp(email, mode = 'register') {
     const msg = (resendErr.message || '').toLowerCase();
     // If already confirmed or project uses OTP template for signInWithOtp, fall back cleanly
     if (resendErr.status === 429 || msg.includes('rate limit') || msg.includes('security purposes')) {
-      throw new Error(formatSupabaseOtpError(resendErr));
+      throw new Error(formatSupabaseOtpError(resendErr, 'send'));
     }
   }
 
@@ -152,7 +158,7 @@ export async function resendEmailOtp(email, mode = 'register') {
     },
   });
   if (error) {
-    throw new Error(formatSupabaseOtpError(error));
+    throw new Error(formatSupabaseOtpError(error, 'send'));
   }
   return { email: cleanEmail };
 }
