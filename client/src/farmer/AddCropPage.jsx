@@ -5,11 +5,13 @@ import { farmerService } from '../shared/services/farmerService';
 import { cropService } from '../shared/services/cropService';
 import { analyticsService } from '../shared/services/analyticsService';
 import { useGeolocation } from '../shared/hooks/useGeolocation';
+import { useAuth } from '../shared/hooks/useAuth';
 
 export default function AddCropPage({ showToast }) {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { locating, detectLocation } = useGeolocation();
 
   const [categories, setCategories] = useState(['Vegetables', 'Fruits', 'Grains', 'Pulses', 'Spices', 'Oilseeds']);
@@ -35,13 +37,14 @@ export default function AddCropPage({ showToast }) {
   const [videoFile, setVideoFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [priceSummaries, setPriceSummaries] = useState([]);
+  const [showBelowMinModal, setShowBelowMinModal] = useState(false);
 
   useEffect(() => {
     cropService.getCategories().then((res) => {
       if (res.data?.length) setCategories(res.data.map((c) => c.name));
     }).catch(() => {});
 
-    analyticsService.getPrices().then((res) => {
+    analyticsService.getPrices(user?.district).then((res) => {
       setPriceSummaries(res.data?.cropSummaries || []);
     }).catch(() => {});
 
@@ -101,32 +104,38 @@ export default function AddCropPage({ showToast }) {
     const unit = (form.unit || 'kg').toLowerCase();
     const factor = unit === 'kg' ? 0.01 : unit === 'tonne' ? 10 : 1;
     const min = Math.round(Number(match.minPrice || 0) * factor * 100) / 100;
+    const modal = Math.round(Number(match.medianPrice || match.avgPrice || 0) * factor * 100) / 100;
     const max = Math.round(Number(match.maxPrice || 0) * factor * 100) / 100;
-    if (min <= 0 && max <= 0) return null;
+    const retail = match.retailPricePerKg != null
+      ? Math.round(Number(match.retailPricePerKg) * (factor / 0.01) * 100) / 100
+      : null;
+    const sweetSpot = match.recommendedFarmerOptimalPerKg != null
+      ? Math.round(Number(match.recommendedFarmerOptimalPerKg) * (factor / 0.01) * 100) / 100
+      : null;
+    if (min <= 0 && max <= 0 && modal <= 0) return null;
 
     return {
       cropName: match.cropName,
       min,
+      modal,
       max,
+      retail,
+      sweetSpot,
+      market: match.latestMarket || 'Karnataka APMC',
+      district: match.district || user?.district || 'Karnataka',
+      priceScope: match.priceScope || 'STATE_FALLBACK',
+      latestDate: match.latestDate || '',
       unit,
     };
-  }, [form.cropName, form.unit, priceSummaries]);
+  }, [form.cropName, form.unit, priceSummaries, user?.district]);
 
   const numericPrice = Number(form.pricePerUnit);
   const isBelowMin =
-    Boolean(priceBounds && form.pricePerUnit !== '' && !Number.isNaN(numericPrice) && numericPrice > 0 && numericPrice < priceBounds.min);
+    Boolean(priceBounds && form.pricePerUnit !== '' && !Number.isNaN(numericPrice) && numericPrice > 0 && priceBounds.min > 0 && numericPrice < priceBounds.min);
   const isAboveMax =
-    Boolean(priceBounds && form.pricePerUnit !== '' && !Number.isNaN(numericPrice) && numericPrice > priceBounds.max);
+    Boolean(priceBounds && form.pricePerUnit !== '' && !Number.isNaN(numericPrice) && priceBounds.max > 0 && numericPrice > priceBounds.max);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (isAboveMax) {
-      showToast(
-        `Price cannot exceed the current maximum market price of ₹${priceBounds.max}/${priceBounds.unit} for ${priceBounds.cropName}.`,
-        'error'
-      );
-      return;
-    }
+  const performSubmit = async () => {
     setSubmitting(true);
     try {
       if (isEdit) {
@@ -179,6 +188,15 @@ export default function AddCropPage({ showToast }) {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (isBelowMin) {
+      setShowBelowMinModal(true);
+      return;
+    }
+    await performSubmit();
   };
 
   return (
@@ -285,27 +303,80 @@ export default function AddCropPage({ showToast }) {
 
           {priceBounds && (
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-agri-900 bg-agri-50 border border-agri-200 rounded-xl px-3.5 py-2.5">
-                Current Market Range for <span className="font-bold">{priceBounds.cropName}</span>: Min{' '}
-                <span className="font-bold">₹{priceBounds.min}/{priceBounds.unit}</span> · Max{' '}
-                <span className="font-bold">₹{priceBounds.max}/{priceBounds.unit}</span>
+              <div className="text-xs font-semibold text-agri-900 bg-agri-50 border border-agri-200 rounded-xl px-3.5 py-3 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Mandi Benchmark for <span className="font-bold">{priceBounds.cropName}</span>: Min{' '}
+                    <span className="font-bold">₹{priceBounds.min}</span> · Modal{' '}
+                    <span className="font-bold text-agri-800">₹{priceBounds.modal}</span> · Max{' '}
+                    <span className="font-bold">₹{priceBounds.max}</span> /{priceBounds.unit}
+                  </span>
+                  {priceBounds.sweetSpot != null && (
+                    <span className="text-[11px] font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                      Sweet Spot ₹{priceBounds.sweetSpot}/{priceBounds.unit}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-sage-600">
+                  {priceBounds.market} ({priceBounds.priceScope === 'DISTRICT' ? 'District Match' : 'Nearest Karnataka Reference'})
+                  {priceBounds.latestDate ? ` • Date: ${priceBounds.latestDate}` : ''}
+                  {priceBounds.retail != null ? ` • Est. Retail: ₹${priceBounds.retail}/${priceBounds.unit}` : ''}
+                </p>
               </div>
               {isBelowMin && (
                 <div className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <span>
-                    Warning: Your price (₹{numericPrice}/{priceBounds.unit}) is below the current minimum market price (₹{priceBounds.min}/{priceBounds.unit}). You can still keep this price if you wish.
+                    Your selling price (₹{numericPrice}/{priceBounds.unit}) is below the current mandi minimum price (₹{priceBounds.min}/{priceBounds.unit}). You may earn less than the available market benchmark, but you are free to continue.
                   </span>
                 </div>
               )}
               {isAboveMax && (
-                <div className="flex items-start gap-2 text-xs text-red-800 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
-                  <ShieldAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2.5">
+                  <ShieldAlert className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                   <span>
-                    Price cannot exceed the current maximum market price of ₹{priceBounds.max}/{priceBounds.unit} for {priceBounds.cropName}.
+                    Heads up: Your price (₹{numericPrice}/{priceBounds.unit}) is above the mandi maximum (₹{priceBounds.max}/{priceBounds.unit}).
+                    {priceBounds.retail != null ? ` Keep in mind estimated retail is around ₹${priceBounds.retail}/${priceBounds.unit}.` : ''}
                   </span>
                 </div>
               )}
+            </div>
+          )}
+
+          {showBelowMinModal && (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-black text-slate-900">Below Mandi Minimum Price</h3>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Your selling price is below the current mandi minimum price. You may earn less than the available market benchmark. Are you sure you want to continue?
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowBelowMinModal(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Edit Price
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setShowBelowMinModal(false);
+                      await performSubmit();
+                    }}
+                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                  >
+                    Continue Anyway
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

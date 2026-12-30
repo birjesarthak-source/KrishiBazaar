@@ -43,6 +43,15 @@ public class Enquiry {
     @Column(name = "farmer_reply", length = 500)
     private String farmerReply;
 
+    @Column(name = "counter_price_per_unit", precision = 12, scale = 2)
+    private BigDecimal counterPricePerUnit;
+
+    @Column(name = "last_actor_role", length = 20)
+    private String lastActorRole;
+
+    @Column(name = "expires_at")
+    private Instant expiresAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -80,6 +89,15 @@ public class Enquiry {
 
     public String getFarmerReply() { return farmerReply; }
     public void setFarmerReply(String farmerReply) { this.farmerReply = farmerReply; }
+
+    public BigDecimal getCounterPricePerUnit() { return counterPricePerUnit; }
+    public void setCounterPricePerUnit(BigDecimal counterPricePerUnit) { this.counterPricePerUnit = counterPricePerUnit; }
+
+    public String getLastActorRole() { return lastActorRole; }
+    public void setLastActorRole(String lastActorRole) { this.lastActorRole = lastActorRole; }
+
+    public Instant getExpiresAt() { return expiresAt; }
+    public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
 
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
