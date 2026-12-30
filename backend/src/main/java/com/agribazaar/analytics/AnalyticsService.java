@@ -153,18 +153,46 @@ public class AnalyticsService {
             }
         }
 
-        List<Map<String, Object>> actualDemand = demandRows.stream()
-                .filter(d -> !d.isEstimatedBaseline())
-                .filter(d -> !strictScope || matchesState(d.getState()) || "All India".equalsIgnoreCase(d.getState()))
-                .map(d -> {
-                    long liveEnq = actualEnquiriesByCrop.getOrDefault(d.getCropName(), 0L);
-                    BigDecimal liveOrderQty = actualOrderQtyByCrop.getOrDefault(d.getCropName(), BigDecimal.ZERO);
+        // Aggregate actual searches across English, Kannada, and Hindi into one canonical crop name
+        Map<String, Long> searchesByCanonical = new LinkedHashMap<>();
+        Map<String, Long> enquiriesByCanonical = new LinkedHashMap<>();
+        Map<String, BigDecimal> orderQtyByCanonical = new HashMap<>();
+
+        for (CropDemand d : demandRows) {
+            if (d.isEstimatedBaseline()) continue;
+            if (strictScope && !matchesState(d.getState()) && !"All India".equalsIgnoreCase(d.getState())) continue;
+            String canonical = canonicalizeCropName(d.getCropName());
+            if (d.getSearchCount() > 0) {
+                searchesByCanonical.merge(canonical, d.getSearchCount(), Long::sum);
+            }
+            if (d.getEnquiryCount() > 0) {
+                enquiriesByCanonical.merge(canonical, d.getEnquiryCount(), Long::sum);
+            }
+            if (d.getOrderQuantityTotal() != null && d.getOrderQuantityTotal().compareTo(BigDecimal.ZERO) > 0) {
+                orderQtyByCanonical.merge(canonical, d.getOrderQuantityTotal(), BigDecimal::add);
+            }
+        }
+        for (Map.Entry<String, Long> e : actualEnquiriesByCrop.entrySet()) {
+            String canonical = canonicalizeCropName(e.getKey());
+            enquiriesByCanonical.merge(canonical, e.getValue(), Math::max);
+        }
+        for (Map.Entry<String, BigDecimal> e : actualOrderQtyByCrop.entrySet()) {
+            String canonical = canonicalizeCropName(e.getKey());
+            orderQtyByCanonical.merge(canonical, e.getValue(), BigDecimal::max);
+        }
+
+        // Only include crops that were actually searched (searchCount > 0), deduplicated across languages!
+        List<Map<String, Object>> actualDemand = searchesByCanonical.entrySet().stream()
+                .filter(e -> e.getValue() > 0)
+                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .map(e -> {
+                    String canonical = e.getKey();
                     Map<String, Object> row = new LinkedHashMap<>();
-                    row.put("cropName", d.getCropName());
-                    row.put("state", d.getState());
-                    row.put("searchCount", d.getSearchCount());
-                    row.put("enquiryCount", Math.max(d.getEnquiryCount(), liveEnq));
-                    row.put("orderQuantityTotal", d.getOrderQuantityTotal().max(liveOrderQty));
+                    row.put("cropName", canonical);
+                    row.put("state", defaultState);
+                    row.put("searchCount", e.getValue());
+                    row.put("enquiryCount", enquiriesByCanonical.getOrDefault(canonical, 0L));
+                    row.put("orderQuantityTotal", orderQtyByCanonical.getOrDefault(canonical, BigDecimal.ZERO));
                     row.put("sourceType", "ACTUAL_PLATFORM_ACTIVITY");
                     return row;
                 })
@@ -345,18 +373,37 @@ public class AnalyticsService {
             records = windowRecords;
         }
 
-        // Group strictly by price_date so the trend chart NEVER repeats the same date!
-        Map<LocalDate, List<MarketPrice>> byDate = new TreeMap<>();
+        // Check whether all filtered observations fall on the same date; if so, label by IST time (HH:mm)!
+        long distinctDateCount = records.stream().map(MarketPrice::getPriceDate).filter(Objects::nonNull).distinct().count();
+        boolean singleDateMode = distinctDateCount <= 1;
+        java.time.format.DateTimeFormatter timeFmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+                .withZone(java.time.ZoneId.of("Asia/Kolkata"));
+        java.time.format.DateTimeFormatter dtFmt = java.time.format.DateTimeFormatter.ofPattern("dd MMM HH:mm")
+                .withZone(java.time.ZoneId.of("Asia/Kolkata"));
+
+        // Group strictly by price_date (or by minute timestamp when singleDateMode is true!)
+        Map<String, List<MarketPrice>> grouped = new TreeMap<>();
         for (MarketPrice r : records) {
             if (r.getPriceDate() == null) continue;
-            byDate.computeIfAbsent(r.getPriceDate(), k -> new ArrayList<>()).add(r);
+            Instant ts = r.getRetrievedAt() != null ? r.getRetrievedAt() : r.getLastUpdated();
+            String key = singleDateMode && ts != null
+                    ? r.getPriceDate() + "T" + timeFmt.format(ts)
+                    : r.getPriceDate().toString();
+            grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(r);
         }
 
         double alpha = 0.35;
         double ema = -1;
         List<Map<String, Object>> points = new ArrayList<>();
-        for (Map.Entry<LocalDate, List<MarketPrice>> entry : byDate.entrySet()) {
+        for (Map.Entry<String, List<MarketPrice>> entry : grouped.entrySet()) {
             List<MarketPrice> dayRows = entry.getValue();
+            LocalDate obsDate = dayRows.get(0).getPriceDate();
+            Instant obsTs = dayRows.get(0).getRetrievedAt() != null
+                    ? dayRows.get(0).getRetrievedAt()
+                    : dayRows.get(0).getLastUpdated();
+            String timeLabel = obsTs != null ? timeFmt.format(obsTs) : "00:00";
+            String dateTimeLabel = obsTs != null ? dtFmt.format(obsTs) : obsDate.toString();
+
             List<BigDecimal> modals = dayRows.stream().map(MarketPrice::getAvgPrice).sorted().toList();
             List<BigDecimal> trimmed = trimOutliersIqr(modals);
             BigDecimal medianQtl = computeMedian(trimmed);
@@ -370,7 +417,10 @@ public class AnalyticsService {
             ema = (ema < 0) ? val : (alpha * val + (1 - alpha) * ema);
 
             Map<String, Object> p = new LinkedHashMap<>();
-            p.put("date", entry.getKey().toString());
+            p.put("date", obsDate.toString());
+            p.put("timeLabel", timeLabel + " IST");
+            p.put("dateTimeLabel", dateTimeLabel + " IST");
+            p.put("axisLabel", singleDateMode ? (timeLabel + " IST") : obsDate.toString());
             p.put("minPrice", minQtl);
             p.put("avgPrice", medianQtl);
             p.put("maxPrice", maxQtl);
@@ -389,9 +439,36 @@ public class AnalyticsService {
         res.put("district", requestedDistrict != null ? requestedDistrict : "All Districts");
         res.put("cropFilter", cropName != null ? cropName : "ALL");
         res.put("days", safeDays);
-        res.put("distinctDates", points.size());
+        res.put("singleDateMode", singleDateMode);
+        res.put("distinctDates", distinctDateCount);
         res.put("points", points);
         return res;
+    }
+
+    /**
+     * Normalizes crop search terms across English, Kannada, and Hindi into one canonical crop name.
+     */
+    private String canonicalizeCropName(String raw) {
+        if (raw == null || raw.isBlank()) return "Unknown";
+        String n = raw.trim().toLowerCase(Locale.ROOT);
+        if (n.contains("tomato") || n.contains("ಟೊಮ್ಯಾಟೊ") || n.contains("ಟೊಮೆಟೊ") || n.contains("टमाटर")) return "Tomato";
+        if (n.contains("onion") || n.contains("ಈರುಳ್ಳಿ") || n.contains("प्याज") || n.contains("कांदा")) return "Onion";
+        if (n.contains("potato") || n.contains("ಆಲೂಗಡ್ಡೆ") || n.contains("आलू")) return "Potato";
+        if (n.contains("ragi") || n.contains("finger millet") || n.contains("ರಾಗಿ") || n.contains("रागी")) return "Ragi";
+        if (n.contains("chilli") || n.contains("chili") || n.contains("ಮೆಣಸಿನಕಾಯಿ") || n.contains("मिर्च")) return "Chilli";
+        if (n.contains("paddy") || n.contains("rice") || n.contains("ಅಕ್ಕಿ") || n.contains("ಭತ್ತ") || n.contains("चावल") || n.contains("धान")) return "Paddy / Rice";
+        if (n.contains("groundnut") || n.contains("peanut") || n.contains("ಶೇಂಗಾ") || n.contains("ಕಡಲೆಕಾಯಿ") || n.contains("मूंगफली")) return "Groundnut";
+        if (n.contains("banana") || n.contains("ಬಾಳೆಹಣ್ಣು") || n.contains("केला")) return "Banana";
+        if (n.contains("mango") || n.contains("ಮಾವಿನಹಣ್ಣು") || n.contains("आम")) return "Mango";
+        if (n.contains("bean") || n.contains("ಬೀನ್ಸ್") || n.contains("फलियाँ")) return "Beans";
+        if (n.contains("carrot") || n.contains("ಕ್ಯಾರೆಟ್") || n.contains("गाजर")) return "Carrot";
+        if (n.contains("ginger") || n.contains("ಶುಂಠಿ") || n.contains("अदरक")) return "Ginger";
+        if (n.contains("coconut") || n.contains("ತೆಂಗಿನಕಾಯಿ") || n.contains("नारियल")) return "Coconut";
+        if (n.contains("maize") || n.contains("corn") || n.contains("ಮೆಕ್ಕೆಜೋಳ") || n.contains("मक्का")) return "Maize";
+        if (n.contains("wheat") || n.contains("ಗೋಧಿ") || n.contains("गेहूं")) return "Wheat";
+        if (n.contains("toor") || n.contains("red gram") || n.contains("ತೊಗರಿ") || n.contains("अरहर") || n.contains("तूर")) return "Toor Dal";
+        if (n.contains("bengal gram") || n.contains("chana") || n.contains("ಕಡಲೆ") || n.contains("चना")) return "Bengal Gram";
+        return raw.trim();
     }
 
     private BigDecimal estimateRetailMarkupPct(String cropName) {

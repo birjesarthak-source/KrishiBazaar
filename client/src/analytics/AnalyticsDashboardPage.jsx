@@ -866,7 +866,9 @@ export default function AnalyticsDashboardPage() {
                   </span>
                 </div>
                 <p className="text-xs text-sage-500">
-                  Unique daily APMC modal price (₹/kg) with smoothed EMA trend curve • Grouped by market date.
+                  {trends?.singleDateMode
+                    ? 'Same-day observations plotted by recorded IST time (HH:mm) with smoothed EMA trend.'
+                    : 'Unique daily APMC modal price (₹/kg) with smoothed EMA trend curve.'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -909,9 +911,18 @@ export default function AnalyticsDashboardPage() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
-                  <XAxis dataKey="date" tickFormatter={shortDateLabel} tick={{ fontSize: 11, fill: '#566352' }} axisLine={false} tickLine={false} />
+                  <XAxis
+                    dataKey={trends?.singleDateMode ? 'timeLabel' : 'date'}
+                    tickFormatter={(v) => (trends?.singleDateMode ? v : shortDateLabel(v))}
+                    tick={{ fontSize: 11, fill: '#566352', fontWeight: 600 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
                   <YAxis tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} unit="₹" />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Tooltip
+                    contentStyle={TOOLTIP_STYLE}
+                    labelFormatter={(_, payload) => payload?.[0]?.payload?.dateTimeLabel || payload?.[0]?.payload?.date || ''}
+                  />
                   <Area
                     type="monotone"
                     dataKey="avgPricePerKg"
