@@ -786,7 +786,7 @@ export default function AnalyticsDashboardPage() {
                       <span className="text-xs font-bold text-sage-400">/ kg</span>
                     </div>
                     <p className="text-[11px] font-medium text-sage-400 mt-0.5">
-                      ₹{c.medianPrice} per quintal
+                      ₹{c.medianPrice} / qtl • {c.priceMethod || 'IQR-Trimmed Median'} ({c.marketCount} APMC{c.marketCount === 1 ? '' : 's'})
                     </p>
                   </div>
 

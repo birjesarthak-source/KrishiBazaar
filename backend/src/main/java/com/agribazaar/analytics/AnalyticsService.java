@@ -246,6 +246,7 @@ public class AnalyticsService {
                     item.put("medianPricePerKg", medianPerKg);
                     item.put("stateMedianPricePerKg", stateMedianPerKg);
                     item.put("priceScope", hasDistrictMatches ? "DISTRICT" : "STATE_FALLBACK");
+                    item.put("priceMethod", "IQR-Trimmed Median");
                     item.put("district", requestedDistrict != null ? requestedDistrict : defaultState);
                     item.put("minPrice", min);
                     item.put("maxPrice", max);
