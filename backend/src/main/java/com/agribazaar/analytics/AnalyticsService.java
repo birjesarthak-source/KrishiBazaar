@@ -193,9 +193,27 @@ public class AnalyticsService {
     }
 
     public Map<String, Object> getMarketPrices() {
+        return getMarketPrices(null);
+    }
+
+    public Map<String, Object> getMarketPrices(String district) {
         dataGovMandiService.ensureLivePricesIfConfigured();
-        List<MarketPrice> activeRows = getFilteredValidMarketPrices();
+        List<MarketPrice> stateRows = getFilteredValidMarketPrices();
+        String requestedDistrict = (district != null && !district.isBlank()) ? district.trim() : null;
+        List<MarketPrice> districtRows = requestedDistrict != null
+                ? stateRows.stream().filter(m -> matchesDistrictMarket(m.getMarketName(), requestedDistrict)).toList()
+                : stateRows;
+        boolean hasDistrictMatches = requestedDistrict != null && !districtRows.isEmpty();
+        List<MarketPrice> activeRows = hasDistrictMatches ? districtRows : stateRows;
         boolean hasLiveRecords = activeRows.stream().anyMatch(m -> !m.isDemoData());
+
+        Map<String, BigDecimal> stateMedianByCrop = stateRows.stream()
+                .collect(Collectors.groupingBy(MarketPrice::getCropName))
+                .entrySet().stream()
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        e -> computeMedian(trimOutliersIqr(e.getValue().stream().map(MarketPrice::getAvgPrice).sorted().toList()))
+                ));
 
         Map<String, List<MarketPrice>> byCrop = activeRows.stream()
                 .collect(Collectors.groupingBy(MarketPrice::getCropName));
@@ -215,6 +233,8 @@ public class AnalyticsService {
                     BigDecimal avg = trimmed.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                             .divide(BigDecimal.valueOf(Math.max(1, trimmed.size())), 2, RoundingMode.HALF_UP);
                     BigDecimal medianPerKg = median.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                    BigDecimal stateMedian = stateMedianByCrop.getOrDefault(entry.getKey(), median);
+                    BigDecimal stateMedianPerKg = stateMedian.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
                     MarketPrice latest = rows.get(rows.size() - 1);
                     long distinctMarkets = rows.stream().map(MarketPrice::getMarketName).distinct().count();
@@ -224,6 +244,9 @@ public class AnalyticsService {
                     item.put("avgPrice", avg);
                     item.put("medianPrice", median);
                     item.put("medianPricePerKg", medianPerKg);
+                    item.put("stateMedianPricePerKg", stateMedianPerKg);
+                    item.put("priceScope", hasDistrictMatches ? "DISTRICT" : "STATE_FALLBACK");
+                    item.put("district", requestedDistrict != null ? requestedDistrict : defaultState);
                     item.put("minPrice", min);
                     item.put("maxPrice", max);
                     item.put("marketCount", distinctMarkets);
@@ -243,12 +266,17 @@ public class AnalyticsService {
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("regionScope", defaultState);
+        res.put("district", requestedDistrict != null ? requestedDistrict : "All Districts");
+        res.put("priceScope", hasDistrictMatches ? "DISTRICT" : "STATE_FALLBACK");
+        res.put("districtMatchCount", districtRows.size());
         res.put("hasLiveRecords", hasLiveRecords);
         res.put("totalRecords", activeRows.size());
         res.put("distinctMarkets", activeRows.stream().map(MarketPrice::getMarketName).distinct().count());
-        res.put("disclaimer", hasLiveRecords
-                ? "Showing verified live daily mandi prices from AGMARKNET (data.gov.in) for " + defaultState + ", outlier-cleaned with IQR trimming."
-                : "Demonstration APMC reference prices (isDemoData=true) shown until DATAGOV_API_KEY is configured.");
+        res.put("disclaimer", hasDistrictMatches
+                ? "Showing district-specific live AGMARKNET mandi prices for " + requestedDistrict + " (" + districtRows.size() + " quotes), outlier-cleaned with IQR trimming."
+                : (hasLiveRecords
+                    ? "Showing verified live daily mandi prices from AGMARKNET (data.gov.in) for " + defaultState + ", outlier-cleaned with IQR trimming."
+                    : "Demonstration APMC reference prices (isDemoData=true) shown until DATAGOV_API_KEY is configured."));
         res.put("lastUpdated", lastUpdated);
         res.put("cropSummaries", cropSummaries);
         res.put("marketComparisons", activeRows);
@@ -256,7 +284,20 @@ public class AnalyticsService {
     }
 
     public Map<String, Object> getPriceTrends(String cropName) {
+        return getPriceTrends(cropName, null);
+    }
+
+    public Map<String, Object> getPriceTrends(String cropName, String district) {
         List<MarketPrice> records = getFilteredValidMarketPrices();
+        String requestedDistrict = (district != null && !district.isBlank()) ? district.trim() : null;
+        if (requestedDistrict != null) {
+            List<MarketPrice> distRecords = records.stream()
+                    .filter(r -> matchesDistrictMarket(r.getMarketName(), requestedDistrict))
+                    .toList();
+            if (!distRecords.isEmpty()) {
+                records = distRecords;
+            }
+        }
         if (cropName != null && !cropName.isBlank()) {
             String filter = cropName.trim().toLowerCase(Locale.ROOT);
             records = records.stream()
@@ -264,7 +305,15 @@ public class AnalyticsService {
                     .toList();
         }
 
-        List<Map<String, Object>> points = records.stream().map(r -> {
+        // Compute Exponential Moving Average (alpha = 0.35) for smoother, more accurate trend curves
+        double alpha = 0.35;
+        double ema = -1;
+        List<Map<String, Object>> points = new ArrayList<>();
+        for (MarketPrice r : records) {
+            BigDecimal kg = r.getAvgPrice().divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            double val = kg.doubleValue();
+            ema = (ema < 0) ? val : (alpha * val + (1 - alpha) * ema);
+
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("cropName", r.getCropName());
             p.put("marketName", r.getMarketName());
@@ -272,19 +321,45 @@ public class AnalyticsService {
             p.put("date", r.getPriceDate().toString());
             p.put("minPrice", r.getMinPrice());
             p.put("avgPrice", r.getAvgPrice());
-            p.put("avgPricePerKg", r.getAvgPrice().divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP));
+            p.put("avgPricePerKg", kg);
+            p.put("emaPricePerKg", BigDecimal.valueOf(ema).setScale(2, RoundingMode.HALF_UP));
             p.put("maxPrice", r.getMaxPrice());
             p.put("isDemoData", r.isDemoData());
             p.put("dataSource", r.getDataSource());
-            return p;
-        }).toList();
+            points.add(p);
+        }
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("regionScope", defaultState);
+        res.put("district", requestedDistrict != null ? requestedDistrict : "All Districts");
         res.put("cropFilter", cropName != null ? cropName : "ALL");
         res.put("distinctDates", records.stream().map(MarketPrice::getPriceDate).distinct().count());
         res.put("points", points);
         return res;
+    }
+
+    private boolean matchesDistrictMarket(String marketName, String district) {
+        if (marketName == null || district == null || district.isBlank()) return false;
+        String m = marketName.toLowerCase(Locale.ROOT);
+        String d = district.toLowerCase(Locale.ROOT).trim();
+        if (m.contains(d)) return true;
+        // Handle common Karnataka district/APMC aliases
+        if (d.contains("bengaluru") && (m.contains("bangalore") || m.contains("yeshwanthpur") || m.contains("binny") || m.contains("hoskote") || m.contains("doddaballapur"))) return true;
+        if (d.contains("mysuru") && (m.contains("mysore") || m.contains("nanjangud") || m.contains("hunsur") || m.contains("t.narasipura"))) return true;
+        if (d.contains("dharwad") && (m.contains("hubli") || m.contains("hubballi") || m.contains("kalghatgi") || m.contains("kundgol"))) return true;
+        if (d.contains("belagavi") && (m.contains("belgaum") || m.contains("gokak") || m.contains("bailhongal") || m.contains("athani") || m.contains("sankeshwar"))) return true;
+        if (d.contains("kalaburagi") && (m.contains("gulbarga") || m.contains("sedam") || m.contains("aland") || m.contains("chittapur"))) return true;
+        if (d.contains("shivamogga") && (m.contains("shimoga") || m.contains("bhadravathi") || m.contains("sagar") || m.contains("shikaripura"))) return true;
+        if (d.contains("tumakuru") && (m.contains("tumkur") || m.contains("tiptur") || m.contains("sira") || m.contains("gubbi"))) return true;
+        if (d.contains("ballari") && (m.contains("bellary") || m.contains("hospet") || m.contains("siruguppa"))) return true;
+        if (d.contains("vijayapura") && (m.contains("bijapur") || m.contains("indi") || m.contains("sindgi"))) return true;
+        if (d.contains("chikkamagaluru") && (m.contains("chikmagalur") || m.contains("kadur") || m.contains("tarikere"))) return true;
+        if (d.contains("haveri") && (m.contains("byadgi") || m.contains("ranebennur") || m.contains("shiggaon"))) return true;
+        if (d.contains("kolar") && (m.contains("malur") || m.contains("mulbagal") || m.contains("bangarpet") || m.contains("srinivaspur"))) return true;
+        if (d.contains("chikkaballapur") && (m.contains("chintamani") || m.contains("sidlaghatta") || m.contains("bagerpalli") || m.contains("gauribidanur"))) return true;
+        if (d.contains("dakshina kannada") && (m.contains("mangalore") || m.contains("mangaluru") || m.contains("puttur") || m.contains("bantwal"))) return true;
+        if (d.contains("uttara kannada") && (m.contains("sirsi") || m.contains("karwar") || m.contains("kumta") || m.contains("yellapur"))) return true;
+        return false;
     }
 
     public Map<String, Object> getCropRecommendations(String state, String season, String district) {

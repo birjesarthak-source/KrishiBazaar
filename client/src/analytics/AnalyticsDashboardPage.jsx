@@ -163,6 +163,7 @@ export default function AnalyticsDashboardPage() {
   const [season, setSeason] = useState('');
   const [selectedCropTrend, setSelectedCropTrend] = useState('');
   const [mandiCommodity, setMandiCommodity] = useState('');
+  const [weatherRange, setWeatherRange] = useState('30d');
 
   const [supply, setSupply] = useState(null);
   const [demand, setDemand] = useState(null);
@@ -191,8 +192,8 @@ export default function AnalyticsDashboardPage() {
       const [supRes, demRes, priRes, treRes, insRes, recRes, weaRes] = await Promise.all([
         analyticsService.getSupply(),
         analyticsService.getDemand(),
-        analyticsService.getPrices(),
-        analyticsService.getTrends(selectedCropTrend),
+        analyticsService.getPrices(activeDistrict),
+        analyticsService.getTrends(selectedCropTrend, activeDistrict),
         analyticsService.getInsights(activeDistrict).catch(() => ({ data: null })),
         analyticsService.getRecommendations(REGION_CONFIG.state, activeSeason, activeDistrict),
         analyticsService.getWeather(activeDistrict).catch(() => ({ data: null })),
@@ -213,17 +214,26 @@ export default function AnalyticsDashboardPage() {
 
   useEffect(() => {
     loadAnalytics();
+    // Auto-sync live district prices and weather every 5 minutes
+    const interval = setInterval(() => {
+      loadAnalytics(district, season);
+    }, 5 * 60 * 1000);
+    return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleDistrictChange = async (nextDistrict) => {
     setDistrict(nextDistrict);
     try {
-      const [insRes, weaRes, recRes] = await Promise.all([
+      const [priRes, treRes, insRes, weaRes, recRes] = await Promise.all([
+        analyticsService.getPrices(nextDistrict),
+        analyticsService.getTrends(selectedCropTrend, nextDistrict),
         analyticsService.getInsights(nextDistrict).catch(() => ({ data: null })),
         analyticsService.getWeather(nextDistrict).catch(() => ({ data: null })),
         analyticsService.getRecommendations(REGION_CONFIG.state, season, nextDistrict),
       ]);
+      setPrices(priRes.data);
+      setTrends(treRes.data);
       setInsights(insRes.data);
       setWeather(weaRes.data || insRes.data?.weather || null);
       setRecommendations(recRes.data);
@@ -245,7 +255,7 @@ export default function AnalyticsDashboardPage() {
   const handleTrendFilter = async (crop) => {
     setSelectedCropTrend(crop);
     try {
-      const res = await analyticsService.getTrends(crop);
+      const res = await analyticsService.getTrends(crop, district);
       setTrends(res.data);
     } catch {
       // ignore
@@ -289,15 +299,19 @@ export default function AnalyticsDashboardPage() {
     setSearchParams({ tab });
   };
 
-  const weatherChartData = useMemo(
-    () =>
-      (weather?.dailyForecast || []).map((d) => ({
-        ...d,
-        day: shortDayLabel(d.date),
-        shortDate: shortDateLabel(d.date),
-      })),
-    [weather]
-  );
+  const weatherChartData = useMemo(() => {
+    const raw =
+      weatherRange === '30d' && (weather?.dailyForecast30d || []).length > 0
+        ? weather.dailyForecast30d
+        : weatherRange === '16d' && (weather?.dailyForecast16d || []).length > 0
+        ? weather.dailyForecast16d
+        : weather?.dailyForecast || [];
+    return raw.map((d) => ({
+      ...d,
+      day: shortDayLabel(d.date),
+      shortDate: shortDateLabel(d.date),
+    }));
+  }, [weather, weatherRange]);
 
   const farmAvgByCrop = useMemo(() => {
     const map = new Map();
@@ -819,8 +833,13 @@ export default function AnalyticsDashboardPage() {
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <h3 className="font-display text-xl font-semibold text-charcoal">Price Trend</h3>
                   <TrendBadge direction={prices.cropSummaries?.[0]?.trendDirection} />
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-agri-50 text-agri-800 border border-agri-200">
+                    {prices.priceScope === 'DISTRICT' ? `${prices.district} APMC` : 'Karnataka Median'}
+                  </span>
                 </div>
-                <p className="text-xs text-sage-500">Karnataka APMC modal price (₹/kg).</p>
+                <p className="text-xs text-sage-500">
+                  Live APMC modal price (₹/kg) with smoothed EMA trend curve • Auto-syncs every 5 min.
+                </p>
               </div>
               <select
                 value={selectedCropTrend}
@@ -854,9 +873,19 @@ export default function AnalyticsDashboardPage() {
                     dataKey="avgPricePerKg"
                     name="Modal ₹/kg"
                     stroke="#1E4D38"
-                    strokeWidth={3}
+                    strokeWidth={2.5}
                     fill="url(#trendGrad)"
-                    dot={{ r: 4, fill: '#1E4D38', strokeWidth: 2, stroke: '#fff' }}
+                    dot={{ r: 3.5, fill: '#1E4D38', strokeWidth: 1.5, stroke: '#fff' }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="emaPricePerKg"
+                    name="EMA Trend ₹/kg"
+                    stroke="#C45D3E"
+                    strokeWidth={2.5}
+                    strokeDasharray="5 4"
+                    fill="none"
+                    dot={false}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -935,13 +964,13 @@ export default function AnalyticsDashboardPage() {
               <div className="bg-gradient-to-br from-sky-700 via-sky-600 to-teal-600 text-ivory rounded-[2rem] p-6 sm:p-8 shadow-editorial flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                 <div className="space-y-1.5">
                   <span className="inline-flex items-center gap-1.5 bg-white/20 px-3 py-1 rounded-full text-[11px] font-bold">
-                    <Sun className="w-3.5 h-3.5" /> 7-Day Farm Forecast
+                    <Sun className="w-3.5 h-3.5" /> 30-Day Farm Forecast &amp; Extreme Alerts
                   </span>
                   <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
                     {weather.hub}, Karnataka
                   </h2>
                   <p className="text-xs sm:text-sm text-sky-50/90">
-                    Real-time Open-Meteo data tailored for harvest and irrigation planning.
+                    Days 1–16: live Open-Meteo meteorological forecast • Days 17–30: seasonal outlook.
                   </p>
                 </div>
 
@@ -957,6 +986,11 @@ export default function AnalyticsDashboardPage() {
                     <p className="text-[10px] font-semibold text-sky-100">7-Day Rain</p>
                   </div>
                   <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-4 py-3 text-center min-w-[92px]">
+                    <CloudRain className="w-4 h-4 mx-auto mb-1 text-teal-100" />
+                    <p className="text-lg font-black">{weather.totalRainfall30dMm ?? weather.totalRainfall7dMm}mm</p>
+                    <p className="text-[10px] font-semibold text-sky-100">30-Day Rain</p>
+                  </div>
+                  <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-4 py-3 text-center min-w-[92px]">
                     <Droplets className="w-4 h-4 mx-auto mb-1 text-teal-100" />
                     <p className="text-lg font-black">{weather.avgHumidityPct}%</p>
                     <p className="text-[10px] font-semibold text-sky-100">Humidity</p>
@@ -964,14 +998,57 @@ export default function AnalyticsDashboardPage() {
                 </div>
               </div>
 
+              {(weather.alerts || []).length > 0 && (
+                <div className="space-y-2.5">
+                  {weather.alerts.map((al, i) => (
+                    <div
+                      key={`${al.type}-${i}`}
+                      className={`rounded-2xl border px-4 py-3.5 flex items-start gap-3 ${
+                        al.severity === 'CRITICAL'
+                          ? 'bg-rose-50 border-rose-300 text-rose-900'
+                          : al.severity === 'WARNING'
+                          ? 'bg-amber-50 border-amber-300 text-amber-900'
+                          : 'bg-sky-50 border-sky-200 text-sky-900'
+                      }`}
+                    >
+                      <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-xs font-extrabold uppercase tracking-wide">
+                          {al.title} ({al.severity})
+                        </p>
+                        <p className="text-xs mt-0.5 opacity-90">{al.message}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="bg-white rounded-[1.75rem] border border-line p-6 shadow-card space-y-4">
-                <div>
-                  <h3 className="font-display text-xl font-semibold text-charcoal">
-                    Temperature &amp; Rainfall Next 7 Days
-                  </h3>
-                  <p className="text-xs text-sage-500 mt-0.5">
-                    Sky bars show daily rain (mm) • Terracotta curve shows daytime high (°C).
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-xl font-semibold text-charcoal">
+                      Temperature &amp; Rainfall Next {weatherRange === '30d' ? '30' : weatherRange === '16d' ? '16' : '7'} Days
+                    </h3>
+                    <p className="text-xs text-sage-500 mt-0.5">
+                      Sky bars show daily rain (mm) • Terracotta curve shows daytime high (°C).
+                    </p>
+                  </div>
+                  <div className="inline-flex bg-cream border border-line rounded-xl p-1 gap-1">
+                    {['7d', '16d', '30d'].map((rng) => (
+                      <button
+                        key={rng}
+                        type="button"
+                        onClick={() => setWeatherRange(rng)}
+                        className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                          weatherRange === rng
+                            ? 'bg-agri-900 text-ivory shadow-sm'
+                            : 'text-sage-600 hover:text-charcoal'
+                        }`}
+                      >
+                        {rng === '7d' ? '7 Days' : rng === '16d' ? '16 Days' : '30 Days'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="h-72">
                   <ResponsiveContainer width="100%" height="100%">
@@ -983,12 +1060,12 @@ export default function AnalyticsDashboardPage() {
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="4 4" stroke="#EAECE6" vertical={false} />
-                      <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#424D3F', fontWeight: 600 }} axisLine={false} tickLine={false} />
+                      <XAxis dataKey={weatherRange === '7d' ? 'day' : 'shortDate'} tick={{ fontSize: 11, fill: '#424D3F', fontWeight: 600 }} axisLine={false} tickLine={false} />
                       <YAxis yAxisId="temp" tick={{ fontSize: 11, fill: '#C45D3E' }} axisLine={false} tickLine={false} unit="°" />
                       <YAxis yAxisId="rain" orientation="right" tick={{ fontSize: 11, fill: '#0284c7' }} axisLine={false} tickLine={false} unit="mm" />
                       <Tooltip contentStyle={TOOLTIP_STYLE} />
-                      <Bar yAxisId="rain" dataKey="rainfallMm" name="Rain (mm)" fill="url(#rainBarGrad)" radius={[10, 10, 4, 4]} maxBarSize={36} />
-                      <Line yAxisId="temp" type="monotone" dataKey="maxTempC" name="High (°C)" stroke="#C45D3E" strokeWidth={3} dot={{ r: 5, fill: '#C45D3E', stroke: '#fff', strokeWidth: 2 }} />
+                      <Bar yAxisId="rain" dataKey="rainfallMm" name="Rain (mm)" fill="url(#rainBarGrad)" radius={[8, 8, 2, 2]} maxBarSize={32} />
+                      <Line yAxisId="temp" type="monotone" dataKey="maxTempC" name="High (°C)" stroke="#C45D3E" strokeWidth={2.5} dot={{ r: weatherRange === '30d' ? 2 : 4, fill: '#C45D3E', stroke: '#fff', strokeWidth: 1.5 }} />
                       <Line yAxisId="temp" type="monotone" dataKey="minTempC" name="Low (°C)" stroke="#143628" strokeWidth={2} strokeDasharray="4 4" dot={false} />
                     </ComposedChart>
                   </ResponsiveContainer>
@@ -996,7 +1073,7 @@ export default function AnalyticsDashboardPage() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-                {weatherChartData.map((d) => (
+                {weatherChartData.slice(0, weatherRange === '7d' ? 7 : 14).map((d) => (
                   <div key={d.date} className="bg-white rounded-2xl border border-line p-3.5 text-center shadow-card space-y-1.5">
                     <p className="text-xs font-extrabold text-charcoal">{d.day}</p>
                     <p className="text-[10px] font-medium text-sage-400">{d.shortDate}</p>

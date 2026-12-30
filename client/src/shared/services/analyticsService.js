@@ -3,8 +3,17 @@ import api from './api';
 export const analyticsService = {
   getSupply: () => api.get('/api/analytics/supply'),
   getDemand: () => api.get('/api/analytics/demand'),
-  getPrices: () => api.get('/api/analytics/prices'),
-  getTrends: (crop) => api.get('/api/analytics/trends', { params: crop ? { crop } : {} }),
+  getPrices: (district) =>
+    api.get('/api/analytics/prices', {
+      params: district ? { district } : {},
+    }),
+  getTrends: (crop, district) =>
+    api.get('/api/analytics/trends', {
+      params: {
+        crop: crop || undefined,
+        district: district || undefined,
+      },
+    }),
   getRecommendations: (state, season, district) =>
     api.get('/api/analytics/recommendations', {
       params: {

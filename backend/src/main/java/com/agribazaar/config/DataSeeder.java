@@ -135,7 +135,7 @@ public class DataSeeder implements CommandLineRunner {
                 new BigDecimal("1400"), "kg", new BigDecimal("32"),
                 LocalDate.now().minusDays(2), "CONVENTIONAL",
                 "Firm, cured red onions graded directly at Lasalgaon farm gate.",
-                "https://images.unsplash.com/photo-1618512495648-f9048f6e637d?auto=format&fit=crop&w=900&q=80"
+                "/images/crops/red-onion.jpg"
         );
 
         CropListing tomato = saveCrop(
@@ -175,7 +175,7 @@ public class DataSeeder implements CommandLineRunner {
                 new BigDecimal("600"), "kg", new BigDecimal("88"),
                 LocalDate.now().minusDays(4), "CONVENTIONAL",
                 "Sun-dried high-oil-content groundnut pods direct from Kolar farm.",
-                "https://images.unsplash.com/photo-1589927986089-35812388d1f4?auto=format&fit=crop&w=900&q=80"
+                "/images/crops/groundnut.jpg"
         );
 
         // Seed 2 starter enquiries for demo analytics & farmer/customer dashboards
@@ -289,7 +289,7 @@ public class DataSeeder implements CommandLineRunner {
         saveShowcaseCropIfMissing(dharwad, veg, "Red Onion", "Telagi Local",
                 new BigDecimal("2200"), "kg", new BigDecimal("28"), LocalDate.now().minusDays(3), "CONVENTIONAL",
                 "Low-moisture Dharwad onions cured naturally for longer pantry shelf life.",
-                "https://images.unsplash.com/photo-1618512495648-f9048f6e637d?auto=format&fit=crop&w=900&q=80",
+                "/images/crops/red-onion.jpg",
                 "Grade A", "Mesh Bag", new BigDecimal("25"), 60, new BigDecimal("13.5"));
 
         saveShowcaseCropIfMissing(mysuru, veg, "Green Chilli", "Guntur Sannam",
@@ -325,13 +325,13 @@ public class DataSeeder implements CommandLineRunner {
         saveShowcaseCropIfMissing(mandya, grain, "Ragi (Finger Millet)", "GPU-28",
                 new BigDecimal("1800"), "kg", new BigDecimal("42"), LocalDate.now().minusDays(5), "ORGANIC",
                 "Stone-cleaned calcium-rich finger millet dried naturally under Mandya sun.",
-                "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=900&q=80",
+                "/images/crops/ragi-millet.jpg",
                 "Grade A", "Jute Sack", new BigDecimal("10"), 180, new BigDecimal("11.2"));
 
         saveShowcaseCropIfMissing(mandya, grain, "Sona Masoori Paddy", "BPT-5204",
                 new BigDecimal("35"), "quintal", new BigDecimal("2450"), LocalDate.now().minusDays(6), "CONVENTIONAL",
                 "Low-starch Cauvery-basin paddy ready for custom milling.",
-                "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=900&q=80",
+                "/images/crops/sona-masoori-paddy.jpg",
                 "Grade A", "Jute Sack", new BigDecimal("1"), 240, new BigDecimal("12.8"));
 
         saveShowcaseCropIfMissing(haveri, grain, "Maize", "Hybrid Yellow",
@@ -343,13 +343,13 @@ public class DataSeeder implements CommandLineRunner {
         saveShowcaseCropIfMissing(kalaburagi, pulse, "Toor Dal (Red Gram)", "TS-3R GI",
                 new BigDecimal("1100"), "kg", new BigDecimal("128"), LocalDate.now().minusDays(3), "ORGANIC",
                 "Unpolished Kalaburagi GI red gram with high protein and rich earthy aroma.",
-                "https://images.unsplash.com/photo-1585996746273-77a91f48e1a9?auto=format&fit=crop&w=900&q=80",
+                "/images/crops/toor-dal.jpg",
                 "Export", "Jute Sack", new BigDecimal("10"), 240, new BigDecimal("10.5"));
 
         saveShowcaseCropIfMissing(kalaburagi, pulse, "Bengal Gram", "JG-11 Desi",
                 new BigDecimal("950"), "kg", new BigDecimal("74"), LocalDate.now().minusDays(4), "CONVENTIONAL",
                 "Uniform bold chana grown in black cotton soils of Sedam.",
-                "https://images.unsplash.com/photo-1515543904379-3d757abe72e0?auto=format&fit=crop&w=900&q=80",
+                "/images/crops/bengal-gram.jpg",
                 "Grade A", "Jute Sack", new BigDecimal("10"), 210, new BigDecimal("11.0"));
 
         saveShowcaseCropIfMissing(haveri, spice, "Byadgi Red Chilli", "Kaddi Stemless GI",

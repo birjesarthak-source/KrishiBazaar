@@ -40,14 +40,16 @@ public class AnalyticsController {
     }
 
     @GetMapping("/prices")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getPrices() {
-        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getMarketPrices()));
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getPrices(
+            @RequestParam(required = false) String district) {
+        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getMarketPrices(district)));
     }
 
     @GetMapping("/trends")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getTrends(
-            @RequestParam(required = false) String crop) {
-        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getPriceTrends(crop)));
+            @RequestParam(required = false) String crop,
+            @RequestParam(required = false) String district) {
+        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getPriceTrends(crop, district)));
     }
 
     @GetMapping("/recommendations")
