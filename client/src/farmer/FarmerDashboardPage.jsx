@@ -61,6 +61,14 @@ export default function FarmerDashboardPage({ showToast }) {
     [enquiries]
   );
 
+  const orderRevenue = useMemo(
+    () =>
+      orders
+        .filter((o) => o.status === 'COMPLETED')
+        .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0),
+    [orders]
+  );
+
   const handleEnquiryAction = async (id, status) => {
     const reply = status === 'ACCEPTED' ? 'Available for pickup. Please call to coordinate.' : 'Currently out of stock.';
     try {
@@ -157,7 +165,7 @@ export default function FarmerDashboardPage({ showToast }) {
         {[
           { label: t('farmerDash.totalListings'), val: dashboard?.totalListings ?? 0, tone: 'text-charcoal' },
           { label: t('farmerDash.available'), val: dashboard?.availableCrops ?? 0, tone: 'text-agri-700' },
-          { label: t('farmerDash.soldLots'), val: dashboard?.soldCrops ?? 0, tone: 'text-agri-900' },
+          { label: t('farmerDash.orderRevenue'), val: `₹${Math.round(orderRevenue).toLocaleString('en-IN')}`, tone: 'text-emerald-700' },
         ].map((card) => (
           <div key={card.label} className="bg-white rounded-2xl border border-line p-5 shadow-card">
             <div className="text-[11px] font-bold text-sage-500 uppercase tracking-wider">{card.label}</div>

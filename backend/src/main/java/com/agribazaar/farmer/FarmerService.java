@@ -183,6 +183,9 @@ public class FarmerService {
                 .count();
 
         List<FarmerDtos.CropQuantityStat> breakdown = listings.stream()
+                .filter(c -> "AVAILABLE".equalsIgnoreCase(c.getStatus())
+                        && c.getQuantityAvailable() != null
+                        && c.getQuantityAvailable().compareTo(BigDecimal.ZERO) > 0)
                 .limit(8)
                 .map(c -> new FarmerDtos.CropQuantityStat(c.getCropName(), c.getQuantityAvailable(), c.getStatus()))
                 .toList();
@@ -324,6 +327,7 @@ public class FarmerService {
             throw new UnauthorizedActionException("You can only update your own crop listings.");
         }
         listing.setStatus("SOLD");
+        listing.setQuantityAvailable(BigDecimal.ZERO);
         listing = listingRepository.save(listing);
         return cropService.toResponse(listing, null, null);
     }
