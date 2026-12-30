@@ -313,7 +313,7 @@ public class DataSeeder implements CommandLineRunner {
         saveShowcaseCropIfMissing(tumakuru, fruit, "Tender Coconut", "Tiptur Tall",
                 new BigDecimal("1500"), "piece", new BigDecimal("34"), LocalDate.now(), "ORGANIC",
                 "Sweet high-volume water coconuts directly from Tiptur orchard groves.",
-                "https://images.unsplash.com/photo-1589606663923-283bbd309229?auto=format&fit=crop&w=900&q=80",
+                "/images/crops/tender-coconut.jpg",
                 "Grade A", "Bulk Loose", new BigDecimal("25"), 18, null);
 
         saveShowcaseCropIfMissing(chikkaballapur, fruit, "Blue Grapes", "Bangalore Blue",
@@ -361,13 +361,13 @@ public class DataSeeder implements CommandLineRunner {
         saveShowcaseCropIfMissing(hassan, spice, "Fresh Ginger", "Himachal Local",
                 new BigDecimal("540"), "kg", new BigDecimal("96"), LocalDate.now().minusDays(2), "ORGANIC",
                 "Plump, aromatic washed ginger rhizomes harvested from Malnad transition belt.",
-                "https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=900&q=80",
+                "/images/crops/fresh-ginger.jpg",
                 "Grade A", "Crate", new BigDecimal("5"), 28, new BigDecimal("80.0"));
 
         saveShowcaseCropIfMissing(dharwad, oil, "Sunflower Seeds", "KBSH-44",
                 new BigDecimal("780"), "kg", new BigDecimal("64"), LocalDate.now().minusDays(5), "CONVENTIONAL",
                 "Clean, high-oil black-striped sunflower seeds sorted for cold-press mills.",
-                "https://images.unsplash.com/photo-1470509037663-253afd7f0f51?auto=format&fit=crop&w=900&q=80",
+                "/images/crops/sunflower-seeds.jpg",
                 "Grade A", "Jute Sack", new BigDecimal("10"), 150, new BigDecimal("8.5"));
     }
 

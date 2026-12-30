@@ -119,8 +119,6 @@ export default function AddCropPage({ showToast }) {
       min,
       modal,
       max,
-      retail,
-      sweetSpot,
       market: match.latestMarket || 'Karnataka APMC',
       district: match.district || user?.district || 'Karnataka',
       priceScope: match.priceScope || 'STATE_FALLBACK',
@@ -311,16 +309,10 @@ export default function AddCropPage({ showToast }) {
                     <span className="font-bold text-agri-800">₹{priceBounds.modal}</span> · Max{' '}
                     <span className="font-bold">₹{priceBounds.max}</span> /{priceBounds.unit}
                   </span>
-                  {priceBounds.sweetSpot != null && (
-                    <span className="text-[11px] font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                      Sweet Spot ₹{priceBounds.sweetSpot}/{priceBounds.unit}
-                    </span>
-                  )}
                 </div>
                 <p className="text-[11px] text-sage-600">
                   {priceBounds.market} ({priceBounds.priceScope === 'DISTRICT' ? 'District Match' : 'Nearest Karnataka Reference'})
                   {priceBounds.latestDate ? ` • Date: ${priceBounds.latestDate}` : ''}
-                  {priceBounds.retail != null ? ` • Est. Retail: ₹${priceBounds.retail}/${priceBounds.unit}` : ''}
                 </p>
               </div>
               {isBelowMin && (
@@ -336,7 +328,6 @@ export default function AddCropPage({ showToast }) {
                   <ShieldAlert className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                   <span>
                     Heads up: Your price (₹{numericPrice}/{priceBounds.unit}) is above the mandi maximum (₹{priceBounds.max}/{priceBounds.unit}).
-                    {priceBounds.retail != null ? ` Keep in mind estimated retail is around ₹${priceBounds.retail}/${priceBounds.unit}.` : ''}
                   </span>
                 </div>
               )}
