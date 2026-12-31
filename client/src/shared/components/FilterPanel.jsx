@@ -1,16 +1,19 @@
 import React from 'react';
 import { SlidersHorizontal, MapPin, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { REGION_CONFIG } from '../../config/regionConfig';
+import { localizeDistrict } from '../../i18n/localizeData';
 
 export default function FilterPanel({
-  categories = [],
   filters,
   onChange,
   onDetectNearby,
   locating,
   onReset,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
+
   return (
     <div className="bg-white rounded-2xl border border-line p-5 shadow-card space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -26,20 +29,20 @@ export default function FilterPanel({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-            {t('marketplacePage.category')}
+            {t('marketplacePage.district')}
           </label>
           <select
-            value={filters.category}
-            onChange={(e) => onChange({ ...filters, category: e.target.value })}
-            className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
+            value={filters.district}
+            onChange={(e) => onChange({ ...filters, district: e.target.value })}
+            className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
           >
-            <option value="All">{t('marketplacePage.allCategories')}</option>
-            {categories.map((c) => (
-              <option key={c.id || c.name} value={c.name}>
-                {t(`common.categories.${c.name}`, c.name)}
+            <option value="">All Districts</option>
+            {REGION_CONFIG.districts.map((d) => (
+              <option key={d} value={d}>
+                {localizeDistrict(d, lang)}
               </option>
             ))}
           </select>
@@ -47,86 +50,15 @@ export default function FilterPanel({
 
         <div>
           <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-            {t('marketplacePage.state')}
-          </label>
-          <input
-            type="text"
-            placeholder="Karnataka"
-            value={filters.state}
-            onChange={(e) => onChange({ ...filters, state: e.target.value })}
-            className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
-          />
-        </div>
-
-        <div>
-          <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-            {t('marketplacePage.district')}
-          </label>
-          <input
-            type="text"
-            placeholder="e.g. Kolar"
-            value={filters.district}
-            onChange={(e) => onChange({ ...filters, district: e.target.value })}
-            className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-              {t('marketplacePage.minPrice')}
-            </label>
-            <input
-              type="number"
-              min="0"
-              placeholder="0"
-              value={filters.minPrice}
-              onChange={(e) => onChange({ ...filters, minPrice: e.target.value })}
-              className="w-full bg-cream border border-line rounded-xl px-2.5 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-              {t('marketplacePage.maxPrice')}
-            </label>
-            <input
-              type="number"
-              min="0"
-              placeholder="5000"
-              value={filters.maxPrice}
-              onChange={(e) => onChange({ ...filters, maxPrice: e.target.value })}
-              className="w-full bg-cream border border-line rounded-xl px-2.5 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
-            {t('marketplacePage.minQty')}
-          </label>
-          <input
-            type="number"
-            min="0"
-            placeholder="e.g. 50"
-            value={filters.minQuantity}
-            onChange={(e) => onChange({ ...filters, minQuantity: e.target.value })}
-            className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
-          />
-        </div>
-
-        <div>
-          <label className="block text-[10px] font-bold text-sage-500 uppercase tracking-wider mb-1">
             {t('marketplacePage.sortBy')}
           </label>
           <select
-            value={filters.sortBy}
+            value={filters.sortBy === 'price_desc' ? 'price_desc' : 'price_asc'}
             onChange={(e) => onChange({ ...filters, sortBy: e.target.value })}
-            className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
+            className="w-full bg-cream border border-line rounded-xl px-3 py-2.5 text-xs font-semibold text-charcoal focus:outline-none focus:border-agri-700"
           >
-            <option value="recent">{t('marketplacePage.sortRecent')}</option>
-            <option value="price_asc">{t('marketplacePage.sortPriceAsc')}</option>
-            <option value="price_desc">{t('marketplacePage.sortPriceDesc')}</option>
-            <option value="distance">{t('marketplacePage.sortDistance')}</option>
+            <option value="price_asc">{t('marketplacePage.sortPriceAsc', 'Price: Low to High')}</option>
+            <option value="price_desc">{t('marketplacePage.sortPriceDesc', 'Price: High to Low')}</option>
           </select>
         </div>
       </div>

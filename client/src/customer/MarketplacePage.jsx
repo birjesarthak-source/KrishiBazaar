@@ -14,15 +14,9 @@ import LoadingSpinner from '../shared/components/LoadingSpinner';
 import ErrorMessage from '../shared/components/ErrorMessage';
 
 const INITIAL_FILTERS = {
-  category: 'All',
-  state: '',
   district: '',
-  minPrice: '',
-  maxPrice: '',
-  minQuantity: '',
-  cultivationType: '',
   maxDistanceKm: '',
-  sortBy: 'recent',
+  sortBy: 'price_asc',
 };
 
 export default function MarketplacePage({ showToast }) {
@@ -33,14 +27,9 @@ export default function MarketplacePage({ showToast }) {
   const { locating, detectLocation } = useGeolocation();
 
   const [query, setQuery] = useState(searchParams.get('query') || '');
-  const [filters, setFilters] = useState({
-    ...INITIAL_FILTERS,
-    category: searchParams.get('category') || 'All',
-    state: searchParams.get('state') || '',
-  });
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [coords, setCoords] = useState(null);
 
-  const [categories, setCategories] = useState([]);
   const [crops, setCrops] = useState([]);
   const [favouriteIds, setFavouriteIds] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -48,16 +37,8 @@ export default function MarketplacePage({ showToast }) {
 
   useEffect(() => {
     const qParam = searchParams.get('query');
-    const stParam = searchParams.get('state');
-    const catParam = searchParams.get('category');
     if (qParam !== null) setQuery(qParam);
-    if (stParam !== null) setFilters((prev) => ({ ...prev, state: stParam }));
-    if (catParam !== null) setFilters((prev) => ({ ...prev, category: catParam }));
   }, [searchParams]);
-
-  useEffect(() => {
-    cropService.getCategories().then((res) => setCategories(res.data || [])).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (!isCustomer) {
@@ -76,13 +57,8 @@ export default function MarketplacePage({ showToast }) {
     try {
       const params = {
         query: query || undefined,
-        category: filters.category !== 'All' ? filters.category : undefined,
-        state: filters.state || undefined,
+        state: REGION_CONFIG.state,
         district: filters.district || undefined,
-        minPrice: filters.minPrice || undefined,
-        maxPrice: filters.maxPrice || undefined,
-        minQuantity: filters.minQuantity || undefined,
-        cultivationType: filters.cultivationType || undefined,
         lat: coords?.latitude,
         lng: coords?.longitude,
         maxDistanceKm: filters.maxDistanceKm || undefined,
@@ -170,7 +146,6 @@ export default function MarketplacePage({ showToast }) {
       </div>
 
       <FilterPanel
-        categories={categories}
         filters={filters}
         onChange={setFilters}
         onDetectNearby={handleDetectNearby}
