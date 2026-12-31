@@ -292,53 +292,60 @@ export default function AddCropPage({ showToast }) {
         const uploadedImageUrls = [];
         let uploadedVideoUrl = form.videoUrl || null;
 
-        if (isSupabaseConfigured && (preparedImages.length > 0 || videoFile)) {
-          // Upload directly to permanent Supabase Storage so photos never vanish on serverless restarts
+        if (isSupabaseConfigured) {
           for (const file of preparedImages) {
             uploadedImageUrls.push(await uploadCropMediaToStorage(file, 'crops'));
           }
           if (videoFile) {
             uploadedVideoUrl = await uploadCropMediaToStorage(videoFile, 'crops');
           }
+          await farmerService.createCropJson({
+            cropName: form.cropName.trim(),
+            categoryName: form.categoryName,
+            variety: form.variety,
+            quantityAvailable: Number(form.quantityAvailable),
+            unit: form.unit,
+            pricePerUnit: Number(form.pricePerUnit),
+            harvestDate: form.harvestDate || new Date().toISOString().split('T')[0],
+            cultivationType: form.cultivationType,
+            description: form.description,
+            pickupAddress: form.pickupAddress,
+            contactPhone: form.contactPhone,
+            latitude: form.latitude ? Number(form.latitude) : null,
+            longitude: form.longitude ? Number(form.longitude) : null,
+            imageUrls: uploadedImageUrls,
+            videoUrl: uploadedVideoUrl || null,
+          });
         } else {
           const totalBytes =
             preparedImages.reduce((sum, f) => sum + (f?.size || 0), 0) + (videoFile?.size || 0);
           if (totalBytes > MAX_UPLOAD_TOTAL_BYTES) {
-            const msg = 'Total photo/video size must be under 4 MB. Please select smaller files or paste a media URL.';
+            const msg = 'Total photo/video size must be under 4 MB. Please select smaller files.';
             setSubmitError(msg);
             showToast(msg, 'error');
             setSubmitting(false);
             return;
           }
-        }
 
-        const fd = new FormData();
-        fd.append('cropName', form.cropName.trim());
-        fd.append('categoryName', form.categoryName);
-        if (form.variety) fd.append('variety', form.variety);
-        fd.append('quantityAvailable', form.quantityAvailable);
-        fd.append('unit', form.unit);
-        fd.append('pricePerUnit', form.pricePerUnit);
-        fd.append('harvestDate', form.harvestDate || new Date().toISOString().split('T')[0]);
-        fd.append('cultivationType', form.cultivationType);
-        fd.append('description', form.description);
-        if (form.pickupAddress) fd.append('pickupAddress', form.pickupAddress);
-        if (form.contactPhone) fd.append('contactPhone', form.contactPhone);
-        if (form.latitude) fd.append('latitude', form.latitude);
-        if (form.longitude) fd.append('longitude', form.longitude);
-
-        if (isSupabaseConfigured) {
-          uploadedImageUrls.forEach((url) => fd.append('imageUrls', url));
-          if (form.imageUrlText) fd.append('imageUrls', form.imageUrlText);
-          if (uploadedVideoUrl) fd.append('videoUrl', uploadedVideoUrl);
-        } else {
-          if (form.imageUrlText) fd.append('imageUrls', form.imageUrlText);
-          if (form.videoUrl) fd.append('videoUrl', form.videoUrl);
+          const fd = new FormData();
+          fd.append('cropName', form.cropName.trim());
+          fd.append('categoryName', form.categoryName);
+          if (form.variety) fd.append('variety', form.variety);
+          fd.append('quantityAvailable', form.quantityAvailable);
+          fd.append('unit', form.unit);
+          fd.append('pricePerUnit', form.pricePerUnit);
+          fd.append('harvestDate', form.harvestDate || new Date().toISOString().split('T')[0]);
+          fd.append('cultivationType', form.cultivationType);
+          fd.append('description', form.description);
+          if (form.pickupAddress) fd.append('pickupAddress', form.pickupAddress);
+          if (form.contactPhone) fd.append('contactPhone', form.contactPhone);
+          if (form.latitude) fd.append('latitude', form.latitude);
+          if (form.longitude) fd.append('longitude', form.longitude);
           preparedImages.forEach((file) => fd.append('images', file));
           if (videoFile) fd.append('video', videoFile);
-        }
 
-        await farmerService.createCropMultipart(fd);
+          await farmerService.createCropMultipart(fd);
+        }
         showToast('Crop listing published to marketplace!', 'success');
       }
       navigate('/farmer/manage-crops');

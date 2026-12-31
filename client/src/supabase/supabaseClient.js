@@ -217,11 +217,53 @@ export async function signOutSupabase() {
 }
 
 /**
+ * Direct REST upload to Supabase Storage with an explicit 20s timeout, avoiding
+ * supabase-js Navigator LockManager stalls on stale browser sessions.
+ */
+async function uploadFileToBucket(bucket, path, file, contentType, cacheControl) {
+  requireSupabase();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const res = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${path}`, {
+      method: 'POST',
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${supabaseAnonKey}`,
+        'Content-Type': contentType,
+        'cache-control': `max-age=${cacheControl}`,
+        'x-upsert': 'false',
+      },
+      body: file,
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      let errMsg = `HTTP ${res.status}`;
+      try {
+        const body = await res.json();
+        errMsg = body?.message || body?.error || errMsg;
+      } catch {
+        // ignore non-JSON body
+      }
+      throw new Error(errMsg);
+    }
+    return `${supabaseUrl}/storage/v1/object/public/${bucket}/${path}`;
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Media upload timed out after 20s. Please try a smaller file or check your connection.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Uploads a crop image or video directly to the permanent public Supabase Storage bucket 'crop-media'.
  * Returns the permanent CDN public URL so uploaded media never disappears on serverless restarts.
  */
 export async function uploadCropMediaToStorage(file, folder = 'crops') {
-  const client = requireSupabase();
+  requireSupabase();
   if (!file) throw new Error('No media file selected.');
   const rawName = (file.name || 'upload.jpg').split('/').pop().split('\\').pop();
   const dot = rawName.lastIndexOf('.');
@@ -229,20 +271,13 @@ export async function uploadCropMediaToStorage(file, folder = 'crops') {
   const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.mp4', '.webm', '.mov'].includes(ext) ? ext : '.jpg';
   const randomPart = Math.random().toString(36).slice(2, 10);
   const path = `${folder}/${Date.now()}-${randomPart}${safeExt}`;
+  const contentType = file.type || (safeExt === '.mp4' ? 'video/mp4' : 'image/jpeg');
 
-  const { error } = await client.storage.from('crop-media').upload(path, file, {
-    contentType: file.type || (safeExt === '.mp4' ? 'video/mp4' : 'image/jpeg'),
-    cacheControl: '31536000',
-    upsert: false,
-  });
-  if (error) {
-    throw new Error(`Media upload failed: ${error.message}`);
+  try {
+    return await uploadFileToBucket('crop-media', path, file, contentType, '31536000');
+  } catch (err) {
+    throw new Error(`Media upload failed: ${err.message}`);
   }
-  const { data } = client.storage.from('crop-media').getPublicUrl(path);
-  if (!data?.publicUrl) {
-    throw new Error('Could not generate permanent URL for uploaded media.');
-  }
-  return data.publicUrl;
 }
 
 /**
@@ -250,7 +285,7 @@ export async function uploadCropMediaToStorage(file, folder = 'crops') {
  * Supports JPG, JPEG, PNG, and PDF up to 5 MB.
  */
 export async function uploadRtcDocumentToStorage(file) {
-  const client = requireSupabase();
+  requireSupabase();
   if (!file) throw new Error('Please select an RTC document file.');
   if (file.size > 5 * 1024 * 1024) {
     throw new Error('RTC document exceeds the 5 MB size limit.');
@@ -263,18 +298,11 @@ export async function uploadRtcDocumentToStorage(file) {
   }
   const randomPart = Math.random().toString(36).slice(2, 10);
   const path = `submissions/${Date.now()}-${randomPart}${ext}`;
+  const contentType = file.type || (ext === '.pdf' ? 'application/pdf' : 'image/jpeg');
 
-  const { error } = await client.storage.from('rtc-documents').upload(path, file, {
-    contentType: file.type || (ext === '.pdf' ? 'application/pdf' : 'image/jpeg'),
-    cacheControl: '3600',
-    upsert: false,
-  });
-  if (error) {
-    throw new Error(`RTC upload failed: ${error.message}`);
+  try {
+    return await uploadFileToBucket('rtc-documents', path, file, contentType, '3600');
+  } catch (err) {
+    throw new Error(`RTC upload failed: ${err.message}`);
   }
-  const { data } = client.storage.from('rtc-documents').getPublicUrl(path);
-  if (!data?.publicUrl) {
-    throw new Error('Could not generate URL for uploaded RTC document.');
-  }
-  return data.publicUrl;
 }
