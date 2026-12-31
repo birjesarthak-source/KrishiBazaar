@@ -18,37 +18,47 @@ const KNOWN_STATES = [
 ];
 
 const CROP_ALIASES = {
-  tomato: ['tomato', 'tomatoes', 'tamato', 'tomoto', 'tometo', 'tamatar', 'टमाटर', 'ಟೊಮೆಟೊ'],
-  onion: ['onion', 'onions', 'onyn', 'pyaaz', 'pyaz', 'प्याज', 'ಈರುಳ್ಳಿ'],
-  potato: ['potato', 'potatoes', 'potatoe', 'aloo', 'aaloo', 'आलू', 'ಆಲೂಗಡ್ಡೆ'],
-  wheat: ['wheat', 'gehu', 'gehun', 'गेहूं', 'ಗೋಧಿ'],
-  rice: ['rice', 'chawal', 'chaaval', 'चावल', 'ಅಕ್ಕಿ'],
-  mango: ['mango', 'mangoes', 'aam', 'आम', 'ಮಾವಿನಹಣ್ಣು'],
-  groundnut: ['groundnut', 'groundnuts', 'peanut', 'peanuts', 'mungfali', 'मूंगफली'],
-  mustard: ['mustard', 'sarson', 'सरसों'],
-  turmeric: ['turmeric', 'haldi', 'हल्दी', 'ಅರಿಶಿನ'],
+  tomato: ['tomato', 'tomatoes', 'tamato', 'tomaato', 'tomoto', 'tometo', 'tamatar', 'टमाटर', 'ಟೊಮೆಟೊ'],
+  onion: ['onion', 'onions', 'onyn', 'pyaaz', 'pyaz', 'kanda', 'प्याज', 'ಈರುಳ್ಳಿ'],
+  potato: ['potato', 'potatoes', 'potatoe', 'aloo', 'aaloo', 'batata', 'आलू', 'ಆಲೂಗಡ್ಡೆ'],
+  wheat: ['wheat', 'gehu', 'gehun', 'godhi', 'गेहूं', 'ಗೋಧಿ'],
+  rice: ['rice', 'riice', 'chawal', 'chaaval', 'paddy', 'akki', 'bhat', 'चावल', 'ಅಕ್ಕಿ', 'ಭತ್ತ'],
+  ragi: ['ragi', 'finger millet', 'nachni', 'ರಾಗಿ'],
+  maize: ['maize', 'corn', 'makka', 'jola', 'मक्का', 'ಮೆಕ್ಕೆಜೋಳ'],
+  mango: ['mango', 'mangoes', 'aam', 'mavu', 'आम', 'ಮಾವಿನಹಣ್ಣು'],
+  groundnut: ['groundnut', 'groundnuts', 'peanut', 'peanuts', 'mungfali', 'shenga', 'मूंगफली', 'ಶೇಂಗಾ'],
+  mustard: ['mustard', 'sarson', 'sasuve', 'सरसों', 'ಸಾಸಿವೆ'],
+  turmeric: ['turmeric', 'haldi', 'arishina', 'हल्दी', 'ಅರಿಶಿನ'],
   soybean: ['soybean', 'soyabean', 'soya', 'soya bean', 'सोयाबीन'],
-  cotton: ['cotton', 'kapas', 'कपास'],
-  maize: ['maize', 'corn', 'makka', 'मक्का'],
+  cotton: ['cotton', 'kapas', 'hatti', 'कपास', 'ಹತ್ತಿ'],
+  banana: ['banana', 'bananas', 'kela', 'bale', 'ಬಾಳೆಹಣ್ಣು'],
+  chilli: ['chilli', 'chili', 'chillies', 'mirch', 'mirchi', 'ಮೆಣಸಿನಕಾಯಿ'],
+  garlic: ['garlic', 'lahsun', 'bellulli', 'ಬೆಳ್ಳುಳ್ಳಿ'],
+  ginger: ['ginger', 'adrak', 'shunti', 'ಶುಂಠಿ'],
+  carrot: ['carrot', 'carrots', 'gajar', 'ಕ್ಯಾರೆಟ್'],
+  radish: ['radish', 'raddish', 'mooli', 'mulangi', 'ಮೂಲಂಗಿ'],
+  coconut: ['coconut', 'tender coconut', 'nariyal', 'ತೆಂಗಿನಕಾಯಿ'],
+  arecanut: ['arecanut', 'betelnut', 'supari', 'adike', 'ಅಡಿಕೆ'],
+  toor: ['toor dal', 'toor', 'tur dal', 'arhar', 'ತೊಗರಿ ಬೇಳೆ'],
 };
 
 const WORD_ALIASES = {
-  show: ['show', 'shw', 'dikhawo', 'dikhao', 'दिखाओ', 'ತೋರಿಸಿ'],
-  find: ['find', 'fnd', 'dhundo', 'khodo', 'खोजो', 'ಹುಡುಕಿ'],
-  search: ['search', 'serch', 'dhundho', 'खोज', 'ಹುಡುಕು'],
-  buy: ['buy', 'bai', 'khareedo', 'खरीद', 'ಖರೀದಿ'],
-  open: ['open', 'opn', 'kholo', 'खोलो', 'ತೆರೆಯಿರಿ'],
-  help: ['help', 'sahaya', 'sahay', 'madad', 'मदद', 'सहायता', 'ಸಹಾಯ'],
-  price: ['price', 'pric', 'rate', 'cost', 'value', 'dam', 'dham', 'मूल्य', 'दाम', 'ಬೆಲೆ'],
-  marketplace: ['marketplace', 'market place', 'bazaar', 'bazar', 'bajar', 'bzar', 'बाजार', 'बजार', 'बाज़ार', 'बाजार', 'ಬಜಾರ್', 'ಬಾಜಾರ್', 'मंडी', 'ಮಾರುಕಟ್ಟೆ'],
-  analytics: ['analytics', 'analytcs', 'analysis', 'trend', 'trends', 'विश्लेषण', 'ವಿಶ್ಲೇಷಣೆ'],
-  demand: ['demand', 'demnd', 'maang', 'मांग', 'बेडिक', 'ಬೇಡಿಕೆ'],
-  farmer: ['farmer', 'farmar', 'kisan', 'kisaan', 'किसान', 'ರೈತ'],
-  customer: ['customer', 'custmer', 'grahak', 'ग्राहक', 'ಗ್ರಾಹಕ'],
-  dashboard: ['dashboard', 'dashbord', 'डैशबोर्ड', 'ಡ್ಯಾಶ್ಬೋರ್ಡ್'],
-  register: ['register', 'registration', 'ragister', 'panjikaran', 'पंजीकरण', 'नौंदणी', 'नॉंदणी', 'नॉन्दणी', 'ನೋಂದಣಿ'],
-  login: ['login', 'log in', 'signin', 'sign in', 'लॉगिन', 'ಪ್ರವೇಶ'],
-  home: ['home', 'ghar', 'घर', 'ಮನೆ'],
+  show: ['show', 'shw', 'dikhawo', 'dikhao', 'display', 'view', 'check', 'open', 'दिखाओ', 'ತೋರಿಸಿ'],
+  find: ['find', 'fnd', 'dhundo', 'khodo', 'locate', 'get', 'need', 'want', 'खोजो', 'ಹುಡುಕಿ'],
+  search: ['search', 'serch', 'dhundho', 'look', 'browse', 'filter', 'खोज', 'ಹುಡುಕು'],
+  buy: ['buy', 'bai', 'purchase', 'order', 'khareedo', 'खरीद', 'ಖರೀದಿ'],
+  open: ['open', 'opn', 'kholo', 'visit', 'go', 'start', 'खोलो', 'ತೆರೆಯಿರಿ'],
+  help: ['help', 'guide', 'assist', 'sahaya', 'sahay', 'madad', 'मदद', 'सहायता', 'ಸಹಾಯ'],
+  price: ['price', 'pric', 'rate', 'rates', 'cost', 'value', 'mandi', 'bhav', 'dam', 'dham', 'मूल्य', 'दाम', 'ಬೆಲೆ', 'ದರ'],
+  marketplace: ['marketplace', 'market place', 'market', 'bazaar', 'bazar', 'bajar', 'bzar', 'shop', 'crops', 'बाजार', 'बजार', 'बाज़ार', 'ಬಜಾರ್', 'ಮಾರುಕಟ್ಟೆ'],
+  analytics: ['analytics', 'analytcs', 'analysis', 'insights', 'trend', 'trends', 'chart', 'charts', 'weather', 'rain', 'विश्ಲೇಷಣೆ', 'ವಿಶ್ಲೇಷಣೆ', 'ಹವಾಮಾನ'],
+  demand: ['demand', 'demnd', 'maang', 'popular', 'trending', 'मांग', 'ಬೇಡಿಕೆ'],
+  farmer: ['farmer', 'farmar', 'grower', 'seller', 'kisan', 'kisaan', 'किसान', 'ರೈತ'],
+  customer: ['customer', 'custmer', 'buyer', 'user', 'grahak', 'ग्राहक', 'ಗ್ರಾಹಕ'],
+  dashboard: ['dashboard', 'dashbord', 'studio', 'account', 'profile', 'डैशबोर्ड', 'ಡ್ಯಾಶ್ಬೋರ್ಡ್'],
+  register: ['register', 'registration', 'ragister', 'signup', 'create', 'enroll', 'join', 'panjikaran', 'पंजीकरण', 'ನೋಂದಣಿ'],
+  login: ['login', 'log in', 'signin', 'sign in', 'otp', 'password', 'लॉगिन', 'ಪ್ರವೇಶ'],
+  home: ['home', 'ghar', 'main', 'घर', 'ಮನೆ'],
 };
 
 function editDistance(a, b) {
@@ -306,20 +316,23 @@ export function parseVoiceCommand(transcript) {
     }
   }
 
-  // 3. Voice Registration & Form Field Filling
-  if (lower.includes('register as a farmer') || lower.includes('farmer registration') || lower.includes('open farmer registration')) {
-    return { intent: 'NAVIGATE', path: '/register/farmer', spoken: 'Opening farmer registration. Please review and confirm all details before submitting.' };
+  // 3. Voice Registration & Sign-In + Form Field Filling
+  if (lower.includes('register farmer') || lower.includes('farmer register') || lower.includes('register as a farmer') || lower.includes('open farmer registration')) {
+    return { intent: 'NAVIGATE', path: '/register/farmer', spoken: 'Opening farmer registration. Tell me your name, mobile, email, state, district, village, or address to fill the form.' };
   }
-  if (lower.includes('register as a customer') || lower.includes('customer registration')) {
+  if (lower.includes('register customer') || lower.includes('customer register') || lower.includes('register as a customer')) {
     return { intent: 'NAVIGATE', path: '/register/customer', spoken: 'Opening customer registration.' };
   }
 
-  const fillMatch = lower.match(/^(?:fill|set|enter)\s+(name|state|district|village|mobile|email|address)\s+(?:as|to)?\s*(.+)$/i);
+  const fillMatch =
+    lower.match(/^(?:fill|set|enter)\s+(name|state|district|village|mobile|phone|email|address)\s+(?:as|to)?\s*(.+)$/i) ||
+    lower.match(/^(?:my )?(name|state|district|village|mobile|phone|email|address)\s+is\s+(.+)$/i);
   if (fillMatch) {
+    const f = fillMatch[1].toLowerCase() === 'phone' ? 'mobile' : fillMatch[1].toLowerCase();
     return {
       intent: 'FILL_FIELD',
-      field: fillMatch[1].toLowerCase(),
-      value: text.slice(text.toLowerCase().indexOf(fillMatch[2].toLowerCase())).trim(),
+      field: f,
+      value: fillMatch[2].trim(),
     };
   }
 
@@ -327,7 +340,7 @@ export function parseVoiceCommand(transcript) {
   if (lower.includes('farmer dashboard') || lower.includes('my crops')) {
     return { intent: 'NAVIGATE_ROLE', requiredRole: 'FARMER', path: '/farmer/dashboard', spoken: 'Opening your farmer dashboard.' };
   }
-  if (lower.includes('add crop') || lower.includes('upload crop')) {
+  if (lower.includes('add crop') || lower.includes('upload crop') || lower.includes('sell crop')) {
     return { intent: 'NAVIGATE_ROLE', requiredRole: 'FARMER', path: '/farmer/add-crop', spoken: 'Opening the add crop listing page.' };
   }
   if (lower.includes('customer dashboard') || lower.includes('my orders') || lower.includes('my enquiries')) {
@@ -339,7 +352,7 @@ export function parseVoiceCommand(transcript) {
     return { intent: 'NAVIGATE', path: '/marketplace', spoken: 'Opening the crop marketplace.' };
   }
   if (lower.includes('login') || lower.includes('sign in')) {
-    return { intent: 'NAVIGATE', path: '/login', spoken: 'Opening login page.' };
+    return { intent: 'NAVIGATE', path: '/login', spoken: 'Opening sign-in page.' };
   }
   if (lower.includes('home') || lower.includes('about') || lower.includes('contact')) {
     return { intent: 'NAVIGATE', path: '/', spoken: 'Navigating to KrishiBazaar home.' };

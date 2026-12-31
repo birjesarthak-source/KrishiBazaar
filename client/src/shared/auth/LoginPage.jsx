@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, KeyRound, Sprout, ShoppingBag, ShieldCheck, Mail, Loader2 } from 'lucide-react';
@@ -35,6 +35,35 @@ export default function LoginPage({ showToast }) {
   const [resetMobile, setResetMobile] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
+  // Support voice-assisted auth mode switching & identifier/email population
+  useEffect(() => {
+    const modeHandler = (e) => {
+      const mode = e.detail?.mode;
+      if (mode === 'EMAIL_OTP' || mode === 'PASSWORD' || mode === 'FORGOT') {
+        setAuthMode(mode);
+        if (mode === 'EMAIL_OTP') setOtpStep('EMAIL');
+      }
+    };
+    const fillHandler = (e) => {
+      const { field, value } = e.detail || {};
+      if (!field || !value) return;
+      if (field === 'email') {
+        setOtpEmail(value.trim());
+        setIdentifier(value.trim());
+      } else if (field === 'mobile') {
+        const digits = value.replace(/\D/g, '').slice(0, 10);
+        setIdentifier(digits || value.trim());
+        setResetMobile(digits || value.trim());
+      }
+    };
+    window.addEventListener('kb-voice-auth-mode', modeHandler);
+    window.addEventListener('kb-voice-fill', fillHandler);
+    return () => {
+      window.removeEventListener('kb-voice-auth-mode', modeHandler);
+      window.removeEventListener('kb-voice-fill', fillHandler);
+    };
+  }, []);
 
   const redirectByRole = (role) => {
     if (role === 'ADMIN') {

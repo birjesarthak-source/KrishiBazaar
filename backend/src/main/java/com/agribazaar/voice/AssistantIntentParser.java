@@ -177,26 +177,38 @@ public final class AssistantIntentParser {
     private static final Map<String, List<String>> CROP_SYNONYMS = new LinkedHashMap<>();
 
     static {
-        CROP_SYNONYMS.put("tomato", List.of("tomato", "tomatoes", "tamatar", "tamato", "tometo"));
+        CROP_SYNONYMS.put("tomato", List.of("tomato", "tomatoes", "tamatar", "tamato", "tometo", "tomaato"));
         CROP_SYNONYMS.put("red onion", List.of("red onion", "red onions"));
-        CROP_SYNONYMS.put("onion", List.of("onion", "onions", "pyaz", "pyaaz"));
-        CROP_SYNONYMS.put("potato", List.of("potato", "potatoes", "aloo", "aaloo"));
+        CROP_SYNONYMS.put("onion", List.of("onion", "onions", "pyaz", "pyaaz", "kanda"));
+        CROP_SYNONYMS.put("potato", List.of("potato", "potatoes", "aloo", "aaloo", "batata"));
         CROP_SYNONYMS.put("basmati rice", List.of("basmati rice", "basmati"));
-        CROP_SYNONYMS.put("rice", List.of("rice", "chawal", "chaaval", "paddy"));
-        CROP_SYNONYMS.put("wheat", List.of("wheat", "gehu", "gehun"));
+        CROP_SYNONYMS.put("rice", List.of("rice", "riice", "chawal", "chaaval", "paddy", "bhat", "akki"));
+        CROP_SYNONYMS.put("wheat", List.of("wheat", "gehu", "gehun", "godhi"));
         CROP_SYNONYMS.put("alphonso mango", List.of("alphonso mango", "alphonso"));
-        CROP_SYNONYMS.put("mango", List.of("mango", "mangoes", "aam"));
-        CROP_SYNONYMS.put("groundnut", List.of("groundnut", "groundnuts", "peanut", "peanuts", "mungfali"));
-        CROP_SYNONYMS.put("mustard", List.of("mustard", "sarson"));
-        CROP_SYNONYMS.put("turmeric", List.of("turmeric", "haldi"));
+        CROP_SYNONYMS.put("mango", List.of("mango", "mangoes", "aam", "mavu"));
+        CROP_SYNONYMS.put("groundnut", List.of("groundnut", "groundnuts", "peanut", "peanuts", "mungfali", "shenga"));
+        CROP_SYNONYMS.put("mustard", List.of("mustard", "sarson", "sasuve"));
+        CROP_SYNONYMS.put("turmeric", List.of("turmeric", "haldi", "arishina"));
         CROP_SYNONYMS.put("soybean", List.of("soybean", "soyabean", "soya"));
-        CROP_SYNONYMS.put("cotton", List.of("cotton", "kapas"));
-        CROP_SYNONYMS.put("maize", List.of("maize", "corn", "makka"));
-        CROP_SYNONYMS.put("banana", List.of("banana", "bananas"));
-        CROP_SYNONYMS.put("chilli", List.of("chilli", "chili", "chillies", "mirch"));
-        CROP_SYNONYMS.put("garlic", List.of("garlic", "lahsun"));
-        CROP_SYNONYMS.put("ginger", List.of("ginger", "adrak"));
-        CROP_SYNONYMS.put("sugarcane", List.of("sugarcane", "ganna"));
+        CROP_SYNONYMS.put("cotton", List.of("cotton", "kapas", "hatti"));
+        CROP_SYNONYMS.put("maize", List.of("maize", "corn", "makka", "jola"));
+        CROP_SYNONYMS.put("ragi", List.of("ragi", "finger millet", "nachni"));
+        CROP_SYNONYMS.put("jowar", List.of("jowar", "sorghum", "jola"));
+        CROP_SYNONYMS.put("toor dal", List.of("toor dal", "toor", "tur dal", "arhar", "togari"));
+        CROP_SYNONYMS.put("bengal gram", List.of("bengal gram", "chana", "kadale"));
+        CROP_SYNONYMS.put("sunflower", List.of("sunflower", "surajmukhi", "suryakanthi"));
+        CROP_SYNONYMS.put("coconut", List.of("coconut", "tender coconut", "nariyal", "thenginakayi"));
+        CROP_SYNONYMS.put("arecanut", List.of("arecanut", "betelnut", "supari", "adike"));
+        CROP_SYNONYMS.put("banana", List.of("banana", "bananas", "kela", "bale"));
+        CROP_SYNONYMS.put("grapes", List.of("grape", "grapes", "angoor", "drakshi"));
+        CROP_SYNONYMS.put("chilli", List.of("chilli", "chili", "chillies", "mirch", "mirchi"));
+        CROP_SYNONYMS.put("garlic", List.of("garlic", "lahsun", "bellulli"));
+        CROP_SYNONYMS.put("ginger", List.of("ginger", "adrak", "shunti"));
+        CROP_SYNONYMS.put("carrot", List.of("carrot", "carrots", "gajar"));
+        CROP_SYNONYMS.put("radish", List.of("radish", "raddish", "mooli", "mulangi"));
+        CROP_SYNONYMS.put("cabbage", List.of("cabbage", "patta gobhi", "kosu"));
+        CROP_SYNONYMS.put("brinjal", List.of("brinjal", "eggplant", "baingan", "badanekayi"));
+        CROP_SYNONYMS.put("sugarcane", List.of("sugarcane", "ganna", "kabbu"));
     }
 
     private AssistantIntentParser() {}
@@ -214,7 +226,10 @@ public final class AssistantIntentParser {
             return ParsedIntent.simple("HELP");
         }
 
-        if (normalized.contains("registration") || normalized.contains("register")) {
+        if (normalized.contains("registration") || normalized.contains("register")
+                || normalized.contains("signup") || normalized.contains("sign up")
+                || normalized.contains("create account") || normalized.contains("new account")
+                || normalized.contains("join") || normalized.contains("enroll")) {
             if (normalized.contains("help") || normalized.contains("how") || normalized.contains("guide")
                     || normalized.contains("sahaya")) {
                 String role = normalized.contains("farmer") ? "FARMER"
@@ -224,20 +239,51 @@ public final class AssistantIntentParser {
             if (normalized.contains("farmer")) {
                 return ParsedIntent.navigate("/register/farmer", null);
             }
-            if (normalized.contains("customer")) {
+            if (normalized.contains("customer") || normalized.contains("buyer")) {
                 return ParsedIntent.navigate("/register/customer", null);
             }
+            return new ParsedIntent("REGISTRATION_HELP", null, null, null, null, null, null);
         }
 
-        if (normalized.startsWith("fill ") || normalized.startsWith("set ") || normalized.startsWith("enter ")) {
+        // Natural speech patterns for filling form fields during registration / sign-in
+        if (normalized.startsWith("fill ") || normalized.startsWith("set ") || normalized.startsWith("enter ")
+                || normalized.startsWith("my name is ") || normalized.startsWith("i am ")
+                || normalized.startsWith("my email is ") || normalized.startsWith("email is ")
+                || normalized.startsWith("my mobile is ") || normalized.startsWith("mobile is ") || normalized.startsWith("phone is ")
+                || normalized.startsWith("my district is ") || normalized.startsWith("district is ")
+                || normalized.startsWith("my village is ") || normalized.startsWith("village is ")
+                || normalized.startsWith("my address is ") || normalized.startsWith("address is ")
+                || normalized.startsWith("my state is ") || normalized.startsWith("state is ")) {
             String[] tokens = raw.split("\\s+", 3);
-            if (tokens.length >= 3) {
+            if (normalized.startsWith("my name is ") || normalized.startsWith("i am ")) {
+                String val = raw.replaceFirst("(?i)^(my name is|i am)\\s+", "").trim();
+                if (!val.isEmpty()) return new ParsedIntent("FILL_FIELD", null, null, "name", val, null, null);
+            } else if (normalized.startsWith("my email is ") || normalized.startsWith("email is ")) {
+                String val = raw.replaceFirst("(?i)^(my )?email is\\s+", "").trim();
+                if (!val.isEmpty()) return new ParsedIntent("FILL_FIELD", null, null, "email", val, null, null);
+            } else if (normalized.startsWith("my mobile is ") || normalized.startsWith("mobile is ") || normalized.startsWith("phone is ")) {
+                String val = raw.replaceFirst("(?i)^(my )?(mobile|phone) is\\s+", "").trim();
+                if (!val.isEmpty()) return new ParsedIntent("FILL_FIELD", null, null, "mobile", val, null, null);
+            } else if (normalized.startsWith("my district is ") || normalized.startsWith("district is ")) {
+                String val = raw.replaceFirst("(?i)^(my )?district is\\s+", "").trim();
+                if (!val.isEmpty()) return new ParsedIntent("FILL_FIELD", null, null, "district", val, null, null);
+            } else if (normalized.startsWith("my village is ") || normalized.startsWith("village is ")) {
+                String val = raw.replaceFirst("(?i)^(my )?village is\\s+", "").trim();
+                if (!val.isEmpty()) return new ParsedIntent("FILL_FIELD", null, null, "village", val, null, null);
+            } else if (normalized.startsWith("my address is ") || normalized.startsWith("address is ")) {
+                String val = raw.replaceFirst("(?i)^(my )?address is\\s+", "").trim();
+                if (!val.isEmpty()) return new ParsedIntent("FILL_FIELD", null, null, "address", val, null, null);
+            } else if (normalized.startsWith("my state is ") || normalized.startsWith("state is ")) {
+                String val = raw.replaceFirst("(?i)^(my )?state is\\s+", "").trim();
+                if (!val.isEmpty()) return new ParsedIntent("FILL_FIELD", null, null, "state", val, null, null);
+            } else if (tokens.length >= 3) {
                 String candidateField = tokens[1].toLowerCase(Locale.ROOT);
-                Set<String> allowed = Set.of("name", "state", "district", "village", "mobile", "email", "address");
+                Set<String> allowed = Set.of("name", "state", "district", "village", "mobile", "phone", "email", "address");
                 if (allowed.contains(candidateField)) {
+                    String mappedField = "phone".equals(candidateField) ? "mobile" : candidateField;
                     String val = tokens[2].replaceFirst("^(?i)(as|to)\\s+", "").trim();
                     if (!val.isEmpty()) {
-                        return new ParsedIntent("FILL_FIELD", null, null, candidateField, val, null, null);
+                        return new ParsedIntent("FILL_FIELD", null, null, mappedField, val, null, null);
                     }
                 }
             }
@@ -253,7 +299,12 @@ public final class AssistantIntentParser {
         if (normalized.contains("supply") || normalized.contains("available crops") || normalized.contains("list crops")) {
             return new ParsedIntent("SHOW_SUPPLY", null, null, null, null, null, "/analytics");
         }
-        if (normalized.contains("analytics") || normalized.contains("market trend") || normalized.contains("trend")) {
+        if (normalized.contains("weather") || normalized.contains("rain") || normalized.contains("forecast")
+                || normalized.contains("monsoon") || normalized.contains("temperature")) {
+            return ParsedIntent.navigate("/analytics?tab=weather", null);
+        }
+        if (normalized.contains("analytics") || normalized.contains("market trend") || normalized.contains("trend")
+                || normalized.contains("insights") || normalized.contains("chart") || normalized.contains("what to grow")) {
             return ParsedIntent.navigate("/analytics", null);
         }
 
@@ -274,20 +325,26 @@ public final class AssistantIntentParser {
             }
         }
 
-        if (normalized.contains("farmer dashboard") || normalized.contains("my crops")) {
+        if (normalized.contains("farmer dashboard") || normalized.contains("my crops") || normalized.contains("farmer studio")) {
             return ParsedIntent.navigate("/farmer/dashboard", "FARMER");
         }
-        if (normalized.contains("add crop") || normalized.contains("upload crop")) {
+        if (normalized.contains("manage crop") || normalized.contains("edit crop")) {
+            return ParsedIntent.navigate("/farmer/manage-crops", "FARMER");
+        }
+        if (normalized.contains("add crop") || normalized.contains("upload crop") || normalized.contains("sell crop") || normalized.contains("list crop")) {
             return ParsedIntent.navigate("/farmer/add-crop", "FARMER");
         }
-        if (normalized.contains("customer dashboard") || normalized.contains("my orders") || normalized.contains("my enquiries")) {
+        if (normalized.contains("customer dashboard") || normalized.contains("my orders")
+                || normalized.contains("my enquiries") || normalized.contains("saved crops") || normalized.contains("favourites")) {
             return ParsedIntent.navigate("/customer/dashboard", "CUSTOMER");
         }
 
         if (normalized.contains("marketplace") && !hasCropAndAction(normalized)) {
             return ParsedIntent.navigate("/marketplace", null);
         }
-        if (normalized.contains("login") || normalized.contains("sign in")) {
+        if (normalized.contains("login") || normalized.contains("log in")
+                || normalized.contains("sign in") || normalized.contains("signin")
+                || normalized.contains("otp login") || normalized.contains("forgot password") || normalized.contains("reset password")) {
             return ParsedIntent.navigate("/login", null);
         }
         if (normalized.contains("home") || normalized.contains("about") || normalized.contains("contact")) {

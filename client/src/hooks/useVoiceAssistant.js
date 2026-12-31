@@ -56,6 +56,7 @@ export function useVoiceAssistant() {
   const recognitionRef = useRef(null);
   const isMountedRef = useRef(true);
   const conversationIdRef = useRef(getOrCreateConversationId());
+  const regFlowRef = useRef({ active: false, role: null, stepIndex: -1 });
 
   const langConfig = getVoiceLanguage(languageCode);
   const recognitionSupported = isSpeechRecognitionSupported();
@@ -183,6 +184,122 @@ export function useVoiceAssistant() {
       try {
         const lower = text.toLowerCase();
 
+        const respondLocal = async (replyText, navPath = null, msgLang = languageCode) => {
+          setMessages((prev) => [...prev, {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: replyText,
+            language: msgLang,
+            navigationPath: navPath,
+            timestamp: new Date().toISOString(),
+          }]);
+          if (navPath) navigate(navPath);
+          if (autoSpeak) await playMessageAudio(replyText, msgLang);
+          else setVoiceState(VOICE_STATES.IDLE);
+        };
+
+        // 0. Guided Registration step-by-step capture (never asks for password or OTP)
+        if (regFlowRef.current.active) {
+          if (/\b(cancel|stop|exit|quit)\b/i.test(lower)) {
+            regFlowRef.current = { active: false, role: null, stepIndex: -1 };
+            await respondLocal('Cancelled guided registration. You can continue filling fields manually.');
+            return;
+          }
+
+          if (!regFlowRef.current.role) {
+            const pickedFarmer = /\b(farmer|kisan|grower)\b/i.test(lower) || text.includes('ರೈತ') || text.includes('किसान');
+            const pickedCustomer = /\b(customer|buyer|grahak)\b/i.test(lower) || text.includes('ಗ್ರಾಹಕ') || text.includes('ग्राहक');
+            if (pickedFarmer || pickedCustomer) {
+              const role = pickedFarmer ? 'FARMER' : 'CUSTOMER';
+              regFlowRef.current = { active: true, role, stepIndex: 0 };
+              const path = role === 'FARMER' ? '/register/farmer' : '/register/customer';
+              const prompt = role === 'FARMER'
+                ? 'Great! Opening Farmer registration. Please tell me your full name (or say skip).'
+                : 'Great! Opening Customer registration. Please tell me your full name (or say skip).';
+              await respondLocal(prompt, path);
+              return;
+            }
+          } else {
+            const steps = regFlowRef.current.role === 'FARMER'
+              ? [
+                  { field: 'name', nextPrompt: 'Please tell me your 10-digit mobile number.' },
+                  { field: 'mobile', nextPrompt: 'Please tell me your email address.' },
+                  { field: 'email', nextPrompt: 'Which district is your farm in?' },
+                  { field: 'district', nextPrompt: 'Please tell me your village name.' },
+                  { field: 'village', nextPrompt: 'Please tell me your farm address.' },
+                  { field: 'address', nextPrompt: null },
+                ]
+              : [
+                  { field: 'name', nextPrompt: 'Please tell me your 10-digit mobile number.' },
+                  { field: 'mobile', nextPrompt: 'Please tell me your email address.' },
+                  { field: 'email', nextPrompt: 'Which district are you in?' },
+                  { field: 'district', nextPrompt: 'Please tell me your delivery address.' },
+                  { field: 'address', nextPrompt: null },
+                ];
+            const idx = regFlowRef.current.stepIndex;
+            const currentStep = steps[idx];
+            if (currentStep) {
+              const isSkip = /^\s*(skip|next)\s*$/i.test(lower);
+              if (!isSkip) {
+                const cleaned = text.replace(/^(my\s+\w+\s+is|i\s+am|call\s+me)\s+/i, '').trim();
+                window.dispatchEvent(new CustomEvent('kb-voice-fill', {
+                  detail: { field: currentStep.field, value: cleaned },
+                }));
+              }
+              if (currentStep.nextPrompt) {
+                regFlowRef.current.stepIndex = idx + 1;
+                await respondLocal(currentStep.nextPrompt);
+                return;
+              }
+              regFlowRef.current = { active: false, role: null, stepIndex: -1 };
+              await respondLocal('Profile details are filled! Please review your details, enter your password securely, and click Send OTP / Register.');
+              return;
+            }
+          }
+        }
+
+        // Start guided registration on related keywords
+        const wantsRegister =
+          (/\b(register|registration|signup|sign up|create account|new account|enroll|onboard)\b/i.test(lower) ||
+            text.includes('ನೋಂದಣಿ') || text.includes('पंजीकरण')) &&
+          !lower.includes('login') && !lower.includes('sign in');
+        if (wantsRegister) {
+          const isFarmer = /\b(farmer|kisan|grower)\b/i.test(lower) || text.includes('ರೈತ') || text.includes('किसान');
+          const isCustomer = /\b(customer|buyer|grahak)\b/i.test(lower) || text.includes('ಗ್ರಾಹಕ') || text.includes('ग्राहक');
+          if (isFarmer) {
+            regFlowRef.current = { active: true, role: 'FARMER', stepIndex: 0 };
+            await respondLocal('Opening Farmer registration. What is your full name?', '/register/farmer');
+          } else if (isCustomer) {
+            regFlowRef.current = { active: true, role: 'CUSTOMER', stepIndex: 0 };
+            await respondLocal('Opening Customer registration. What is your full name?', '/register/customer');
+          } else {
+            regFlowRef.current = { active: true, role: null, stepIndex: -1 };
+            await respondLocal('Sure! Would you like to register as a Farmer or a Customer?');
+          }
+          return;
+        }
+
+        // Assisted Sign In / Login (supports OTP mode, Password mode, Forgot password)
+        if (
+          /\b(sign in|signin|log in|login|otp login|email otp|forgot password|reset password)\b/i.test(lower) ||
+          text.includes('ಲಾಗಿನ್') || text.includes('लॉगिन')
+        ) {
+          const mode = lower.includes('otp') ? 'EMAIL_OTP'
+            : (lower.includes('forgot') || lower.includes('reset')) ? 'FORGOT'
+            : 'PASSWORD';
+          navigate('/login');
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('kb-voice-auth-mode', { detail: { mode } }));
+          }, 80);
+          const reply = mode === 'EMAIL_OTP'
+            ? 'Opening Sign In with Email OTP. You can say "my email is ..." and then verify the 6-digit OTP code securely.'
+            : mode === 'FORGOT'
+            ? 'Opening Password Reset. Say your registered mobile number or enter your new password on the screen.'
+            : 'Opening Sign In. You can say "my mobile is ..." or "switch to Email OTP", then enter your password securely.';
+          await respondLocal(reply);
+          return;
+        }
+
         // 1. Bilingual app + voice language switching command
         if (
           lower.includes('kannada') ||
@@ -235,7 +352,7 @@ export function useVoiceAssistant() {
                 reply = languageCode === 'kn-IN'
                   ? `ನಿಮ್ಮ RTC ದಾಖಲೆ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ. ಕಾರಣ: ${latest.rejectionReason || latest.adminComments}. ದಯವಿಟ್ಟು ಸ್ಪಷ್ಟ ದಾಖಲೆಯನ್ನು ಮರು-ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.`
                   : `Your RTC document was rejected because: ${latest.rejectionReason || latest.adminComments}. Please upload a clearer document.`;
-              } else if (latest.status === 'APPROVED') {
+              } else if (latest.status === 'APPROVED' || latest.status === 'VERIFIED') {
                 reply = languageCode === 'kn-IN'
                   ? 'ನಿಮ್ಮ RTC ದಾಖಲೆ ಅನುಮೋದಿಸಲಾಗಿದೆ.'
                   : 'Your RTC land document is verified and approved.';
@@ -271,6 +388,12 @@ export function useVoiceAssistant() {
         if (!isMountedRef.current) return;
         conversationIdRef.current = result.conversationId || conversationIdRef.current;
 
+        if (result.action === 'FILL_FIELD' && result.data?.field && result.data?.value) {
+          window.dispatchEvent(new CustomEvent('kb-voice-fill', {
+            detail: { field: result.data.field, value: result.data.value },
+          }));
+        }
+
         const botMsg = {
           id: `a-${Date.now()}`,
           role: 'assistant',
@@ -303,7 +426,7 @@ export function useVoiceAssistant() {
         setVoiceState(VOICE_STATES.ERROR);
       }
     },
-    [autoSpeak, langConfig.labels.networkError, languageCode, navigate, playMessageAudio]
+    [autoSpeak, changeLanguage, langConfig.labels.networkError, languageCode, navigate, playMessageAudio]
   );
 
   const startListening = useCallback(() => {
