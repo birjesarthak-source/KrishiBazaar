@@ -863,7 +863,13 @@ export default function AnalyticsDashboardPage() {
                     <YAxis tick={{ fontSize: 11, fill: '#94A18D' }} axisLine={false} tickLine={false} unit="₹" />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
-                      labelFormatter={(_, payload) => payload?.[0]?.payload?.dateTimeLabel || payload?.[0]?.payload?.date || ''}
+                      labelFormatter={(_, payload) => {
+                        const p = payload?.[0]?.payload;
+                        if (!p) return '';
+                        return trends?.singleDateMode
+                          ? (p.dateTimeLabel || p.timeLabel || p.date || '')
+                          : (p.date ? shortDateLabel(p.date) : (p.dateTimeLabel || ''));
+                      }}
                     />
                     <Area
                       type="monotone"
