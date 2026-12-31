@@ -198,6 +198,20 @@ export function useVoiceAssistant() {
           else setVoiceState(VOICE_STATES.IDLE);
         };
 
+        // Check global Sign-In / Language / Navigation escape commands BEFORE consuming input as a registration slot
+        const wantsSignInGlobal =
+          /\b(sign in|signin|log in|login|otp login|email otp|forgot password|reset password)\b/i.test(lower) ||
+          text.includes('ಲಾಗಿನ್') || text.includes('लॉगिन');
+        const wantsSwitchLangGlobal =
+          lower.includes('kannada') || text.includes('ಕನ್ನಡ') || lower.includes('change language to kn') ||
+          (lower.includes('english') && (lower.includes('language') || lower.includes('switch') || lower.includes('change')));
+        const wantsEscapeNav =
+          /\b(open marketplace|go to marketplace|browse crops|go home|open analytics|open dashboard)\b/i.test(lower);
+
+        if (regFlowRef.current.active && (wantsSignInGlobal || wantsSwitchLangGlobal || wantsEscapeNav)) {
+          regFlowRef.current = { active: false, role: null, stepIndex: -1 };
+        }
+
         // 0. Guided Registration step-by-step capture (never asks for password or OTP)
         if (regFlowRef.current.active) {
           if (/\b(cancel|stop|exit|quit)\b/i.test(lower)) {
@@ -280,14 +294,11 @@ export function useVoiceAssistant() {
         }
 
         // Assisted Sign In / Login (supports OTP mode, Password mode, Forgot password)
-        if (
-          /\b(sign in|signin|log in|login|otp login|email otp|forgot password|reset password)\b/i.test(lower) ||
-          text.includes('ಲಾಗಿನ್') || text.includes('लॉगिन')
-        ) {
+        if (wantsSignInGlobal) {
           const mode = lower.includes('otp') ? 'EMAIL_OTP'
             : (lower.includes('forgot') || lower.includes('reset')) ? 'FORGOT'
             : 'PASSWORD';
-          navigate('/login');
+          navigate(`/login?mode=${mode}`);
           setTimeout(() => {
             window.dispatchEvent(new CustomEvent('kb-voice-auth-mode', { detail: { mode } }));
           }, 80);
@@ -518,6 +529,7 @@ export function useVoiceAssistant() {
     stopSpeaking();
     recognitionRef.current?.abort();
     recognitionRef.current = null;
+    regFlowRef.current = { active: false, role: null, stepIndex: -1 };
     conversationIdRef.current = resetConversationId();
     setMessages([]);
     setErrorMessage('');

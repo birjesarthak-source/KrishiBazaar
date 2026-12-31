@@ -24,8 +24,19 @@ export default function LoginPage({ showToast }) {
   const navigate = useNavigate();
   const { saveSession } = useAuth();
 
-  const [authMode, setAuthMode] = useState('PASSWORD'); // 'PASSWORD' | 'EMAIL_OTP' | 'FORGOT'
+  const [authMode, setAuthMode] = useState(() => {
+    const m = (searchParams.get('mode') || '').toUpperCase();
+    return m === 'EMAIL_OTP' || m === 'FORGOT' ? m : 'PASSWORD';
+  }); // 'PASSWORD' | 'EMAIL_OTP' | 'FORGOT'
   const [otpStep, setOtpStep] = useState('EMAIL'); // 'EMAIL' | 'OTP' | 'SUCCESS'
+
+  useEffect(() => {
+    const m = (searchParams.get('mode') || '').toUpperCase();
+    if (m === 'EMAIL_OTP' || m === 'FORGOT' || m === 'PASSWORD') {
+      setAuthMode(m);
+      if (m === 'EMAIL_OTP') setOtpStep('EMAIL');
+    }
+  }, [searchParams]);
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
